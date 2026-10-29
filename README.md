@@ -1,0 +1,280 @@
+# WorkBuddy 手机签到 · workbuddy-mobile-checkin
+
+> 在手机端、云端沙箱，或任何一台没装 WorkBuddy 电脑客户端的机器上，完成每日签到、领积分、查连续天数。
+>
+> **一句话：签到这件事，从此不用记得开电脑。**
+
+`v1.3.0` ｜ 短信验证码授权（零 PC 依赖）｜ 双令牌主动轮换（长期全自动）｜ 纯本地、代码明文
+
+---
+
+## 它解决什么
+
+WorkBuddy 每天签到能领积分，连续签到还有加成。但把签到做成自动化任务的人，几乎都会撞上同一堵墙：
+
+- 挂着定时任务，某天提示「凭证失效，请重新运行初始化脚本」
+- 换网络、重装三遍，第二天还是同样的话
+- 电脑上好好的，手机上怎么弄都是 401
+
+这不关网络的事。根因有三层，叠在一起才会表现为「只能在电脑签到」：
+
+| 层 | 机制 | 你会看到的现象 |
+|---|---|---|
+| ① 同名目录互相覆盖 | 技能按目录名落地，同名不是「并存」而是「覆盖」。PC 旧版先占位，手机新包装进去后两份文件混写 | 装了新版，行为还是旧的 |
+| ② 会话启动时快照 | 技能列表在**对话开始那一刻**加载完。中途装、换、删，当前对话读的仍是旧快照 | 装完当场不生效，等到明天也不会自己变 |
+| ③ 旧版本本身没有手机端能力 | 老版本只会读电脑的登录态文件，一旦被读到，手机上 100% 失败 | 提示 401，然后让你去电脑找 `.info` |
+
+关键认知是这一句：**不是新版没装上，是新旧同时在，被抽中的是旧的那个。**
+
+所以解法也不是「再装一遍」，而是——先清场，只留一份，然后新开一个对话。
+
+---
+
+## 三个核心设计
+
+### 1. 短信验证码登录，把电脑彻底摘掉
+
+v1.3.0 删掉了「读电脑登录态」这条思路，改成发码、回码、拿令牌，全程不碰电脑。
+手机号只用于这一次换取令牌，本地不留存，脚本不上传任何东西。
+
+### 2. 双令牌主动轮换，而不是等 401
+
+以前是接口报错才去续期。这个链条最怕「半年不走一次」——等你发现断了，可能已经断了一个月，中间的分全没了。
+
+现在每次运行都主动换一次新令牌并回写配置，链条每天走一遍。任何异常（令牌被踢、接口变更、域名切换）都会在 **24 小时内**以退出码的形式暴露，并推消息让你重新授权。代价是每次多一个网络请求，可忽略。
+
+轮换带双域名兜底（`www.codebuddy.cn` ↔ `copilot.tencent.com`），旧 refresh_token 自动转存 `refresh_token_prev`，新令牌失败时用它兜底重试。
+
+### 3. 能识别旧版，而不只是被旧版覆盖
+
+不靠版本号字符串判断新旧——版本号太容易被覆盖忽略。改用文件指纹：
+
+| 文件 | 代表能力 |
+|---|---|
+| `scripts/wbcommon.py` | 双令牌主动轮换（v1.3.0 独有） |
+| `scripts/sms-login.py` | 手机端短信登录 |
+| 只有 `scripts/setup.py` | 只会读 PC 登录态 → **旧版** |
+
+每次执行前先跑自检，输出五种结论之一：环境健康 / 凭证未注入 / 轮换停滞 / 旧版副本 / 环境异常，按结论走不同分支。另有 `skill_guard.py` 把全盘同名目录扫一遍，标出哪个是「旧版·仅PC令牌」。
+
+---
+
+## 快速开始
+
+### 安装
+
+**方式 A：技能市场（推荐 WorkBuddy 用户）**
+
+在技能市场搜 `workbuddy-mobile-checkin`，或直接把这句话发给 AI：
+
+```
+请根据 https://skillhub.cn/install/skillhub.md，安装 @user_29df127f/workbuddy-mobile-checkin
+```
+
+**方式 B：直接 clone**
+
+```bash
+git clone https://github.com/windcool18-maker/workbuddy-mobile-checkin.git \
+  ~/.codebuddy/skills/workbuddy-mobile-checkin
+```
+
+**方式 C：下载 Release 包**
+
+从 [Releases](https://github.com/windcool18-maker/workbuddy-mobile-checkin/releases) 取 zip：
+
+```bash
+unzip workbuddy-mobile-checkin-v1.3.0.zip -d ~/.codebuddy/skills/
+# 得到 ~/.codebuddy/skills/workbuddy-mobile-checkin/
+```
+
+安装纪律：全程只用一个目录名 `workbuddy-mobile-checkin`。不要用 `-new` / `-v2` / `-bak` 之类后缀「并存」，那只会制造第二个冲突源。
+
+### 授权（只做一次）
+
+对 AI 说：
+
+```
+帮我用短信登录，手机号 13xxxxxxxxx
+```
+
+收到验证码后回它那串数字。令牌自动写入三处配置，并当场签一次。
+
+也可以自己跑：
+
+```bash
+cd ~/.codebuddy/skills/workbuddy-mobile-checkin/scripts
+python3 sms-login.py send   --phone 13xxxxxxxxx
+python3 sms-login.py verify --phone 13xxxxxxxxx --code 123456
+python3 checkin.py --no-notify
+```
+
+### 定时
+
+在 WorkBuddy 里建一个每天的自动化任务，指令用这一句：
+
+```
+S=/root/.codebuddy/checkin/daily-checkin.sh; if [ -f "$S" ]; then bash "$S"; else bash /root/.codebuddy/skills/workbuddy-mobile-checkin/scripts/daily-checkin.sh; fi
+```
+
+这一行带了回落逻辑：沙箱被重置、运行时目录里的脚本没了，就自动改用技能目录里的副本。
+
+> 这不是过度设计。曾经把脚本只放在易失目录，沙箱一重置，任务每次启动都是「文件不存在」，空跑好几天，积分一分没到，而人完全不知道。
+
+---
+
+## 命令速查
+
+| 用途 | 命令 |
+|---|---|
+| 自检（每次必做第一步） | `python3 scripts/doctor.py` |
+| 查多副本冲突 | `python3 scripts/skill_guard.py` |
+| 日常签到 | `python3 scripts/checkin.py` |
+| 只轮换 + 查状态，不领取 | `python3 scripts/checkin.py --dry-run` |
+| 看最近一次结果 | `python3 scripts/checkin.py status` |
+| 轮换策略切换 | `--refresh-policy always｜auto｜never` |
+| 凭证状态 | `python3 scripts/sms-login.py status` |
+| 手动续期 | `python3 scripts/sms-login.py refresh` |
+| 从 PC 登录态注入（兜底） | `python3 scripts/setup.py` |
+
+轮换策略三档：
+
+```bash
+python3 checkin.py                          # 默认 always：每次运行都轮换（推荐定时任务）
+python3 checkin.py --refresh-policy auto    # 过期前 3 天才轮换（省调用）
+python3 checkin.py --refresh-policy never   # 纯被动续期（v1.2.0 行为，不推荐）
+```
+
+---
+
+## 退出码契约（定时任务汇报依据）
+
+| 退出码 | 输出标记 | 含义 | 你该做什么 |
+|---|---|---|---|
+| `0` | `RESULT=OK credit=.. streak_days=.. total_credits=.. rotated=yes/no` | 签到成功 | 不用管 |
+| `0` | `RESULT=SKIP ...` | 今日已签到，不重复领取 | 不用管 |
+| `1` | `RESULT=FAIL reason=..` | 网络/接口抖动 | 不用管，脚本已自动重试 2 次 |
+| `2` | `RESULT=CREDENTIALS_*` | 凭证缺失/失效 | 回「授权」一节重新短信登录，约 30 秒 |
+
+没有这套约定，自动化通知就只会变成噪音——定时任务看到 2 才该提醒你，看到 1 就不该来打扰你。
+
+签到是幂等的：今天已经签过，再跑一次直接跳过，不报错，也不重复领取。定时任务跑重复了不会出事。
+
+---
+
+## 目录结构
+
+```
+workbuddy-mobile-checkin/
+├── SKILL.md                 技能主文档（AI 读取的入口，含决策树与经验教训）
+├── _meta.json               版本元数据
+├── README.md                本文件
+├── 使用说明.md               面向用户：故障成因、30 秒体检、四步修复、症状对照表
+├── 发布说明.md               面向维护者：变更清单、自验记录、发布步骤
+└── scripts/
+    ├── wbcommon.py          共享模块：路径唯一真相源、轮换、脱敏、原子写配置
+    ├── checkin.py           签到主程序（默认每次主动轮换）
+    ├── sms-login.py         短信验证码登录 / 续期 / 状态
+    ├── setup.py             从 PC 登录态注入（兜底路径）
+    ├── doctor.py            环境自检，输出根因分类
+    ├── skill_guard.py       多副本扫描，识别「旧版·仅PC令牌」
+    └── daily-checkin.sh     定时任务入口（含重试 + 失败后置诊断）
+```
+
+---
+
+## 隐私与安全
+
+- **凭证只存在本机三处 `config.json`**：沙箱里一个易失目录、技能根一个、`scripts/` 目录一个。沙箱重置只丢第一处，后两处还在，不用重新授权。
+- 文件权限 `0600`，原子写入，写坏一处不影响其他两处。
+- 日志和终端输出里所有令牌都是掩码，形如 `eyJhbGci****`。
+- 手机号只用于这一次换取令牌，本地不留存；脚本不上传任何内容到第三方。
+- 代码全在包里，明文，可以直接打开看它到底发了什么请求、往哪儿发。
+- **怀疑泄露的处置**：在 WorkBuddy 客户端退出登录，所有令牌立刻失效。
+
+> 本仓库不含任何 `config.json`、日志或令牌。分发包已排除 `config.json`、`checkin.log`、`last_checkin.json`、`__pycache__`。
+
+---
+
+## 遇到「装好了还是 401」怎么办
+
+**先别重装。** 说一句「帮我体检签到技能」，让它自己告诉你是哪一层出的问题。
+
+标准修复四步，按顺序：
+
+1. **清场** —— 删掉所有旧副本（删前确认目录内无 `config.json`，有的话先复制到技能根）
+2. **装一份** —— 只用一个目录名，不要带后缀
+3. **新开对话** —— 最容易漏的一步，旧对话读的是旧快照
+4. **验身份 + 签一次** —— 确认版本 1.3.0、能力齐全，再执行
+
+常见症状对照：
+
+| 症状 | 最可能原因 | 处理 |
+|---|---|---|
+| 手机上提示 401 / 凭证失效 | 读到旧版（只会 PC 令牌） | 四步走，重点是新开对话 |
+| AI 让你跑 `setup.py --path ...\.info` | 读到 v1.0.0 / v1.2.0 | 同上；v1.3.0 绝不会要求你在手机上找 PC 文件 |
+| 装了新版但行为没变 | 当前对话仍是旧快照 | 新开一个对话 |
+| 昨天还好，今天又变旧 | 旧副本未清干净 | 体检确认只剩一份 |
+| 每天都要重新登一次 | 无 refresh_token 能力 | 升级到 1.3.0 |
+| 签到成功但 `rotated=no` | 无 refresh_token | 补一次短信登录，之后全自动 |
+| 提示「轮换停滞超 3 天」 | 定时任务没在跑 | 检查 cron / 自动化任务是否被系统杀掉 |
+
+三条铁律：
+
+1. **一个技能只留一份**。同名目录不是「并存」，是互相覆盖；带后缀的「备份」也是冲突源。
+2. **换完技能必须新开对话**。旧对话读的是旧快照，等到明天也不会自动刷新。
+3. **凭证不进技能目录以外的任何地方**。`config.json` 权限 0600，不发群、不贴帖、不提交仓库。
+
+---
+
+## 兼容性
+
+- 手机端目前**只验证过安卓**（Termux + WorkBuddy 手机端），iPhone 未验证，建议自己先跑一次再决定是否挂定时任务。
+- 电脑端（macOS）可直接运行，通知走 `osascript`；Linux 走 `notify-send`；Termux 走 `termux-notification`。
+- 仅在电脑上使用的人没必要装——电脑端本来就有现成路径，多一层反而多一个出错的地方。
+- 不愿意把手机号交给一个脚本的人也别装。虽然它只用于换取令牌、本地不留存，但这个判断该由每个人自己做。
+
+---
+
+## 它是怎么被做出来的
+
+这不是一个"设计"出来的技能，是被几次故障逼出来的。过程写在 `SKILL.md` 的「经验教训」里，共 14 条，几条关键的：
+
+- **运行态升级必须回流仓库**。曾有一次升级只发生在沙箱运行时，没提交回技能包，新沙箱拉到的还是旧版，升级全部丢失。
+- **运行时脚本不能只放易失目录**，技能目录必须留副本。
+- **定义了就要用**。`setup.py` 定义了 `RT_KEYS` 却从没在提取逻辑里使用，登录态里的 refresh_token 被静默丢弃——这类「死代码字段」要在 code review 里查。
+- **多副本冲突是「装不上」的头号原因，不是网络问题**。处置顺序永远是：先 `skill_guard` 清场 → 新开对话 → 再查凭证。反过来会浪费大量时间在 401 上打转。
+
+---
+
+## 更新日志
+
+### v1.3.0（2026-10-23）
+
+- **新增** `wbcommon.py`：三处配置路径唯一真相源；原子写入 + 字段合并 + 0600 + 旧 refresh_token 自动转存；双令牌轮换（双域名兜底 + 旧令牌备份重试）
+- **新增** `skill_guard.py`：全盘扫描同名技能副本，按文件指纹标出「旧版·仅PC令牌」
+- `checkin.py`：默认 `--refresh-policy always`，每次运行主动轮换；轮换带 `X-Domain`；RESULT 行新增 `rotated=yes/no`
+- `sms-login.py`：重构到 wbcommon，`refresh` 获得双域名 + 旧令牌备份能力
+- `setup.py`：修复 refresh_token 被静默丢弃的 bug；补 Windows `%LOCALAPPDATA%` 候选路径
+- `doctor.py`：新增「轮换新鲜度」「旧令牌备份」「旧版副本」三项检查
+- `daily-checkin.sh`：失败后置 `doctor.py` 根因诊断
+- **新增** `使用说明.md`
+
+### v1.2.0
+
+- 引入短信验证码登录，手机端不再依赖 PC
+- 被动续期 + 三处配置
+
+### v1.0.0
+
+- 初版，只支持读取 PC 桌面端登录态
+
+---
+
+## 致谢
+
+技能由 [@windcool18-maker](https://github.com/windcool18-maker) 维护。故障复盘与设计取舍的原始记录见公众号文章
+[《每天领积分总忘记？不用PC，手机自动签到 workbuddy》](https://mp.weixin.qq.com/s/g9eyb029Q2XrRdDSk7HBzA)。
+
+## License
+
+[MIT](LICENSE)

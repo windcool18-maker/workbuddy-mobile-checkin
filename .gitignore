@@ -1,0 +1,19 @@
+# 凭证与运行时产物 —— 绝不入库
+config.json
+scripts/config.json
+checkin_config.json
+last_checkin.json
+checkin.log
+*.log
+
+# Python
+__pycache__/
+*.py[cod]
+.python-version
+
+# 系统 / 编辑器
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
