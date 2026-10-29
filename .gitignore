@@ -17,3 +17,8 @@ Thumbs.db
 .idea/
 .vscode/
 *.swp
+
+# 编辑备份
+*.bak
+*.bak.*
+*~

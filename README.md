@@ -168,8 +168,8 @@ workbuddy-mobile-checkin/
 ├── SKILL.md                 技能主文档（AI 读取的入口，含决策树与经验教训）
 ├── _meta.json               版本元数据
 ├── README.md                本文件
-├── 使用说明.md               面向用户：故障成因、30 秒体检、四步修复、症状对照表
-├── 发布说明.md               面向维护者：变更清单、自验记录、发布步骤
+├── USAGE.md                 面向用户：故障成因、30 秒体检、四步修复、症状对照表
+├── RELEASE-NOTES.md         面向维护者：变更清单、自验记录、发布步骤
 └── scripts/
     ├── wbcommon.py          共享模块：路径唯一真相源、轮换、脱敏、原子写配置
     ├── checkin.py           签到主程序（默认每次主动轮换）
@@ -257,7 +257,7 @@ workbuddy-mobile-checkin/
 - `setup.py`：修复 refresh_token 被静默丢弃的 bug；补 Windows `%LOCALAPPDATA%` 候选路径
 - `doctor.py`：新增「轮换新鲜度」「旧令牌备份」「旧版副本」三项检查
 - `daily-checkin.sh`：失败后置 `doctor.py` 根因诊断
-- **新增** `使用说明.md`
+- **新增** `USAGE.md`（用户使用说明）
 
 ### v1.2.0
 
