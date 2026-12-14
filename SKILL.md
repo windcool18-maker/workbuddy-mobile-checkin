@@ -1,15 +1,41 @@
 ---
 name: workbuddy-mobile-checkin
-description: "在手机端/任意环境完成 WorkBuddy 每日签到与积分领取。当用户说签到、每日签到、领积分、查连续签到天数时触发。第一步永远是 doctor.py 自检；凭证首选短信验证码登录，零 PC 依赖；v1.3.0 起每次运行默认主动做双令牌轮换，链条每天走一遍，长期全自动不断签。"
+description: "在手机端/任意环境完成 WorkBuddy 每日签到、积分领取与 Buddy 旅行（派猫猫）。当用户说签到、每日签到、领积分、查连续签到天数、派猫、收猫时触发。第一步永远是 doctor.py 自检；凭证首选短信验证码登录，零 PC 依赖；v1.3.0 起每次运行默认主动做双令牌轮换；v1.4.0 起双通道：移动签到+旅行（主）与桌面 reward-helper 回退检测（辅），all-in-one.py 一条命令完成。"
 author: windcool18-maker
-version: 1.3.0
+version: 1.4.0
 agent_created: true
 ---
 
-# WorkBuddy 手机签到（移动优先 v1.3.0）
+# WorkBuddy 手机签到（双通道 v1.4.0）
 
 > ⚠️ **本文件是分发模板，不包含任何凭证。**
 > 首次接触本技能时，**不要**假设"凭证已内置"——先跑 `doctor.py` 判断当前是分发态还是运行态。
+
+## v1.4.0 双通道架构（2026-12-14 ）
+
+| 通道 | 角色 | 实现 | 依赖 |
+|------|------|------|------|
+| **移动（主）** | 签到 + 旅行 | `checkin.py` + `travel.py`（短信登录双令牌，自动轮换） | 仅网络，零 PC |
+| **桌面（辅）** | 回退检测 | `desktop_bridge.py`（只读检测 reward-helper + 本地明文备份 token） | reward-helper 技能在 + 桌面端登录过 |
+
+统一入口（定时任务推荐）：
+
+```bash
+python3 scripts/all-in-one.py          # 签到 + 旅行 + 桌面检测，一条命令
+bash    scripts/daily-checkin.sh all   # 同上（含失败重试 2 次 + doctor 根因诊断）
+bash    scripts/daily-checkin.sh checkin  # 只签到
+bash    scripts/daily-checkin.sh travel   # 只旅行
+```
+
+all-in-one.py 输出标记行（定时任务解析用）：
+`CHECKIN_RESULT=` / `TRAVEL_RESULT=` / `DESKTOP_RESULT=` / `HEALED=` / `ALLINONE=OK|HEALED|PARTIAL|FAIL`。
+退出码：0=全部成功（含幂等 SKIP）或桌面自愈成功（HEALED）；1=部分失败；2=凭证问题且自愈也不可用。
+
+**桌面自愈（v1.1.0，2026-12-14 「报警与自愈并存」）**：移动通道凭证失效（退出码 2）且桌面通道可用时，自动调 reward-helper `main.py all`（WB_REWARD_ALLOW_BACKUP=1）用桌面备份 token 补做签到+旅行，输出 `ALLINONE=HEALED` + 报警行提醒重走短信登录。`--no-heal` 可禁用自愈（仅报警）。
+
+旅行状态机（自 reward-helper/travel.py 吸收，决策一致）：
+`arrived`→claim 领取；`idle` 且未达上限→depart 派遣（固定咖啡馆 location_id=1）；
+`idle` 且达上限→daily_limit_reached；`traveling`→不重复派遣。401 自动轮换重试一次。
 
 ## 第 0 步：自检（每次必做）
 
@@ -163,6 +189,8 @@ daily-checkin.sh 已内置：失败自动重试 2 次 + 失败后跑 doctor.py �
 12. **定义了就要用**：v1.2.0 的 setup.py 定义了 RT_KEYS 却从未在提取逻辑里使用，PC 登录态里的 refresh_token 被静默丢弃——这类"死代码字段"要在 code review 里查。
 13. **多副本冲突是"装不上"的头号原因，不是网络问题**：用户 PC 装过旧版、手机又装新版时，同名目录覆盖 + 会话启动快照会让手机读到 PC 专用旧逻辑，症状伪装成"凭证失效"。处置顺序永远是**先 skill_guard 清场 → 新开对话 → 再查凭证**，反过来会浪费大量时间在 401 上打转。
 14. **旧版必须能被"识别"而不只是被"覆盖"**：清理靠人肉找目录迟早漏，所以内置 skill_guard.py + doctor 的「旧版副本」检查项，用文件指纹（wbcommon.py 是否存在）判定能力，不依赖版本号字符串。
+15. **关键路径必须与旁路解耦**：签到（核心）与 Buddy 旅行（边缘）曾共用 reward-helper 一条通道，技能目录一被删，两者同时断 6 天。v1.4.0 拆成「移动主通道（签到+旅行，零 PC）+ 桌面辅通道（只读检测）」，边缘能力出问题不再拖累核心。
+16. **报警与自愈要并存，不要二选一**：只报警不干活 → 任务空跑、积分白丢；只自愈不报警 → 问题被掩盖到下一次双重失效才暴露。正确做法是「干活归干活，账要算清楚」：自愈成功后退出码仍为 0（业务目标已达成），但 `HEALED=yes` 与报警行必须出现，逼凭证问题在 24 小时内被看见。
 
 ## 安全规范
 
@@ -174,5 +202,5 @@ daily-checkin.sh 已内置：失败自动重试 2 次 + 失败后跑 doctor.py �
 
 ## 相关文档
 
-- `USAGE.md`（中文）—— 面向用户：多副本冲突的成因、30 秒体检、四步修复流程、症状对照表、三条铁律
-- `RELEASE-NOTES.md`（中文）—— 面向维护者：版本变更清单、自验记录、发布步骤
+- `USAGE.md`（原 `使用说明.md`）—— 面向用户：多副本冲突的成因、30 秒体检、四步修复流程、症状对照表、三条铁律
+- `RELEASE-NOTES.md`（原 `发布说明.md`）—— 面向维护者：版本变更清单、自验记录、发布步骤

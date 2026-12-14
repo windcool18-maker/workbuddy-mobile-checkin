@@ -34,6 +34,13 @@ CHECKIN_API = API_HOST + "/v2/billing/meter/daily-checkin"
 SEND_SMS_API = WEB_HOST + "/v2/plugin/login/send-sms"
 TOKEN_API = WEB_HOST + "/v2/plugin/login/token"
 
+# Buddy 旅行（派猫猫）接口（v1.4.0 自 reward-helper/travel.py 吸收，契约一致）
+TRAVEL_STATUS_API = WEB_HOST + "/activity/growth/buddy/travel/status"
+TRAVEL_DEPART_API = WEB_HOST + "/activity/growth/buddy/travel/depart"
+TRAVEL_CLAIM_API = WEB_HOST + "/activity/growth/buddy/travel/claim"
+TRAVEL_UA = "WorkBuddy/5.3.14"   # 旅行接口要求的 UA
+TRAVEL_LOCATION_ID = 1           # 固定咖啡馆
+
 # 凭证三处路径（v1.2.0 约定不变；此处为唯一真相源）
 CONFIG_PATHS = [
     Path("/root/.codebuddy/checkin/checkin_config.json"),
@@ -155,6 +162,28 @@ def http_post(url, payload=None, headers=None):
     req = urllib.request.Request(url, data=data, headers=h, method="POST")
     with urllib.request.urlopen(req, timeout=TIMEOUT) as resp:
         return json.loads(resp.read().decode("utf-8"))
+
+
+def http_get(url, headers=None):
+    """GET 请求（v1.4.0 新增，旅行状态查询用）。"""
+    h = {"Accept": "application/json", "User-Agent": "wb-checkin/1.3"}
+    if headers:
+        h.update(headers)
+    req = urllib.request.Request(url, headers=h, method="GET")
+    with urllib.request.urlopen(req, timeout=TIMEOUT) as resp:
+        return json.loads(resp.read().decode("utf-8"))
+
+
+def build_travel_headers(cfg, access_token):
+    """旅行接口专用 headers：Bearer + X-User-Id + 指定 UA（v1.4.0）。"""
+    h = {
+        "Accept": "application/json",
+        "Authorization": "Bearer %s" % access_token,
+        "User-Agent": TRAVEL_UA,
+    }
+    if is_real(cfg.get("uid")):
+        h["X-User-Id"] = cfg["uid"]
+    return h
 
 
 def load_cfg(path):

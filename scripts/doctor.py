@@ -32,7 +32,8 @@ SKILL_DIR = HERE.parent
 TIMEOUT = 15
 
 REQUIRED_SCRIPTS = ["wbcommon.py", "checkin.py", "sms-login.py", "setup.py",
-                    "doctor.py", "skill_guard.py", "daily-checkin.sh"]
+                    "doctor.py", "skill_guard.py", "daily-checkin.sh",
+                    "travel.py", "desktop_bridge.py", "all-in-one.py"]
 
 results = []
 
@@ -113,7 +114,11 @@ def main():
     else:
         try:
             dt = datetime.fromisoformat(rotated_at)
-            days = (datetime.now() - dt).days
+            # 时区感知比较：rotated_at 带 +08:00 时区，now 也须带时区，否则相减报错
+            from datetime import timezone, timedelta
+            if dt.tzinfo is None:
+                dt = dt.replace(tzinfo=timezone(timedelta(hours=8)))
+            days = (datetime.now(dt.tzinfo) - dt).days
             fresh = days <= wb.ROTATE_STALE_DAYS
             check("轮换新鲜度", fresh,
                   "上次轮换 %s（%d 天前）" % (rotated_at[:16], days),
@@ -161,6 +166,40 @@ def main():
         ver_list = ", ".join("%s@%s" % (r["name"], r["version"]) for r in others)
         check("旧版副本", False, "%d 个其他副本: %s" % (len(others), ver_list),
               "python3 scripts/skill_guard.py 查看并清理；清理后新开一个对话")
+
+    # 8. 旅行模块（v1.4.0 新增）：travel.py 存在且能 import wbcommon 旅行常量
+    travel_ok = (HERE / "travel.py").exists() and hasattr(wb, "TRAVEL_STATUS_API")
+    check("旅行模块", travel_ok,
+          "travel.py 就绪（Buddy 派猫猫状态机）" if travel_ok
+          else "travel.py 或 wbcommon 旅行常量缺失",
+          "" if travel_ok else "从技能仓库重新解包", warn_only=True)
+
+    # 9. 桌面辅助通道（v1.4.0 新增）：reward-helper 在 + 有效明文备份 token
+    try:
+        import desktop_bridge
+        rh = desktop_bridge.find_reward_helper()
+        backups = desktop_bridge.scan_backup_tokens(
+            cfg.get("uid") or "", cfg.get("domain") or wb.DEFAULT_DOMAIN)
+        if rh and backups:
+            check("桌面辅助通道", True,
+                  "reward-helper 在 + %d 份有效备份 token（最新 %s）"
+                  % (len(backups), backups[0]["expires_desc"]),
+                  "", warn_only=True)
+        elif rh:
+            check("桌面辅助通道", False, "reward-helper 在，但无有效明文备份 token",
+                  "桌面端重新登录后再检；不影响移动通道", warn_only=True)
+        else:
+            check("桌面辅助通道", False, "reward-helper 技能缺失（不影响移动通道）",
+                  "如需桌面回退：恢复 workbuddy-reward-helper 技能", warn_only=True)
+    except Exception as e:
+        check("桌面辅助通道", False, "检测失败: %s" % e, "", warn_only=True)
+
+    # 10. 统一入口（v1.4.0 新增）：all-in-one.py 签到+旅行一条命令
+    aio_ok = (HERE / "all-in-one.py").exists()
+    check("统一入口", aio_ok,
+          "all-in-one.py 就绪（签到+旅行双通道）" if aio_ok
+          else "all-in-one.py 缺失",
+          "" if aio_ok else "从技能仓库重新解包", warn_only=True)
 
     healthy = (not missing) and has_at and has_uid and net_ok
     print()

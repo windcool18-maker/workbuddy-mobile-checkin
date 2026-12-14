@@ -178,16 +178,18 @@ crontab -e
 用技能里给出的健壮指令（自动回落，防目录重置）：
 
 ```
-S=/root/.codebuddy/checkin/daily-checkin.sh; if [ -f "$S" ]; then bash "$S"; else bash /root/.codebuddy/skills/workbuddy-mobile-checkin/scripts/daily-checkin.sh; fi
+S=/root/.codebuddy/checkin/daily-checkin.sh; if [ -f "$S" ]; then bash "$S" all; else bash /root/.codebuddy/skills/workbuddy-mobile-checkin/scripts/daily-checkin.sh all; fi
 ```
+
+`all` = 签到 + 旅行 + 桌面检测（v1.4.0 默认），也可换 `checkin`（只签到）/ `travel`（只旅行）。
 
 退出码只有三种，汇报口径固定：
 
 | 退出码 | 输出 | 含义 | 你该做什么 |
 |---|---|---|---|
-| 0 | `RESULT=OK / SKIP` | 签到成功 / 今日已签 | 不用管 |
-| 1 | `RESULT=FAIL` | 网络或服务抖动 | 不用管，脚本已自动重试 2 次 |
-| 2 | `RESULT=CREDENTIALS_*` | 凭证失效 | 回第四节重新短信登录（约 30 秒） |
+| 0 | `RESULT=OK / SKIP`、`ALLINONE=OK / HEALED` | 签到成功 / 今日已签 / 桌面自愈补做成功 | 不用管；`HEALED` 见第九节 |
+| 1 | `RESULT=FAIL`、`ALLINONE=PARTIAL` | 网络或服务抖动 | 不用管，脚本已自动重试 2 次 |
+| 2 | `RESULT=CREDENTIALS_*`、`ALLINONE=FAIL` | 凭证失效（且自愈不可用） | 回第四节重新短信登录（约 30 秒） |
 
 ---
 
@@ -202,6 +204,9 @@ S=/root/.codebuddy/checkin/daily-checkin.sh; if [ -f "$S" ]; then bash "$S"; els
 | 每天都要重新登一次 | 旧版无 refresh_token 能力 | 升级到 1.3.0（双令牌自动轮换） |
 | 签到成功但 `rotated=no` | 无 refresh_token | 补一次短信登录，之后即全自动 |
 | 提示"轮换停滞超 3 天" | 定时任务没在跑 | 检查 cron / 自动化任务是否被系统杀掉 |
+| 旅行一直 `traveling`，收不到奖励 | 旅行时长服务端浮动 1–4 小时 | 正常，不是失败；次日或午后再次执行即可领取 |
+| 输出 `ALLINONE=HEALED` | 移动通道凭证失效，已用桌面备份 token 补做 | **任务已完成**，但要重走一次短信登录恢复主通道（见第九节） |
+| `DESKTOP_RESULT=NO_SKILL / NO_TOKEN` | 没装 `reward-helper` 或桌面备份 token 失效 | 只影响"自愈"能力，不影响签到与旅行；纯手机环境属正常 |
 
 ---
 
@@ -229,4 +234,65 @@ S=/root/.codebuddy/checkin/daily-checkin.sh; if [ -f "$S" ]; then bash "$S"; els
 |---|---|
 | `scripts/wbcommon.py` | 双令牌主动轮换（v1.3.0 独有） |
 | `scripts/sms-login.py` | 手机端短信登录（v1.2.0 起） |
+| `scripts/travel.py` + `scripts/all-in-one.py` | 签到+旅行双通道、桌面自愈（v1.4.0 独有） |
 | 仅有 `scripts/setup.py` | 只能读 PC 登录态 → **旧版** |
+
+---
+
+## 九、v1.4.0 新东西：派猫猫与双通道
+
+### 一条命令做完两件事
+
+```bash
+cd ~/.codebuddy/skills/workbuddy-mobile-checkin/scripts
+python3 all-in-one.py        # 签到 + 派猫/收猫 + 桌面检测
+```
+
+| 参数 | 作用 |
+|---|---|
+| `--no-travel` | 只签到 |
+| `--no-checkin` | 只旅行 |
+| `--no-heal` | 关掉自愈，凭证失效只报警不干活 |
+| `--json` | 只输出 JSON 汇总（脚本对接用） |
+
+### 输出怎么看
+
+一行结论 + 几行标记：
+
+```
+签到：SKIP（今日已签，连续 71 天）
+旅行：已派遣至咖啡馆，预计 13:19 到达
+CHECKIN_RESULT=0
+TRAVEL_RESULT=0
+TRAVEL_STATUS=departed
+DESKTOP_RESULT=OK
+HEALED=no
+ALLINONE=OK
+```
+
+| 旅行状态 | 含义 | 要不要管 |
+|---|---|---|
+| `departed` | 刚派出去 | 不用 |
+| `traveling` | 还在路上（1–4 小时浮动） | 不用，下次执行再收 |
+| `claimed` | 已领取奖励 | 不用 |
+| `daily_limit_reached` | 今日旅行已完成 | 不用 |
+| `failed` | 接口失败 | 看 `TRAVEL_RESULT`，一般下次执行自愈 |
+
+### `HEALED=yes` 是什么意思
+
+移动通道的短信令牌失效了，但因为桌面上装着 `workbuddy-reward-helper` 且本地备份 token 还有效，脚本**自动用桌面通道把你的签到和派猫补做完了**。
+
+- **任务算完成**（所以退出码是 0，不用怀疑）
+- **但你必须做一件事**：重走一次短信登录，把移动主通道救回来
+
+```bash
+cd ~/.codebuddy/skills/workbuddy-mobile-checkin/scripts
+python3 sms-login.py send   --phone 13xxxxxxxxx
+python3 sms-login.py verify --phone 13xxxxxxxxx --code 123456
+```
+
+约 30 秒。不做也不会立刻出事——桌面通道还能扛，但下次桌面备份也过期时，两条通道会一起断。**这就是为什么自愈必须同时报警，而不是悄悄换个通道继续跑。**
+
+### 桌面通道是"可选"的
+
+纯手机环境（没有电脑、没装 `workbuddy-reward-helper`）完全没问题：`DESKTOP_RESULT=NO_SKILL` 只是一句提示，签到和旅行照跑。桌面通道的唯一作用是——主通道意外失效时，能替你顶一次。

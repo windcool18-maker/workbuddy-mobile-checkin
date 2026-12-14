@@ -1,4 +1,115 @@
-# WorkBuddy 手机签到技能 v1.3.0 发布说明
+# WorkBuddy 手机签到技能 v1.4.0 发布说明
+
+> 发布日期：2026-12-14 ｜ 适用：手机端 / 任意环境（移动优先，双通道）｜ 基线版本：v1.3.0
+
+## 一、本版本要解决的真正问题
+
+v1.3.0 已经把「签到」做成了零 PC 依赖的全自动链条：短信登录拿双令牌、每次运行主动轮换、24 小时内暴露断裂。日常跑没问题。
+
+但把「签到 + 领积分 + Buddy 旅行」当成一整套日常来用，暴露出三个结构性问题：
+
+1. **核心与边缘共用一条通道**。签到在移动端，Buddy 旅行（派猫/收猫）却只有桌面端 `workbuddy-reward-helper` 技能才有。结果是一条通道坏了，两件事同时断——真实发生过：技能目录被清理，签到和旅行一起静默失败 **6 天**，直到有人去看才被发现。
+2. **旅行能力没有归属**。想派猫就必须留着 `reward-helper`、必须开着电脑、必须指望它的本地明文备份 token 还有效。一个「顺手的小功能」把整条签到链路拖回了 PC 依赖。
+3. **「报警」和「自愈」被当成二选一**。只报警不干活 → 任务空跑，积分白丢；只自愈不报警 → 问题被掩盖，直到两套凭证同时失效那天一起死。两者都不对。
+
+**v1.4.0 的思路：把旅行吸收进来，让核心路径自己扛；桌面退成只读的回退与诊断通道；然后让「干活」和「报警」同时发生。**
+
+## 二、v1.4.0 变更清单
+
+| 文件 | 变更 |
+|------|------|
+| `scripts/travel.py` | **新增**。Buddy 旅行状态机自 `workbuddy-reward-helper/scripts/travel.py` 吸收：`status` → `arrived` 领取 / `idle` 未达上限派遣 / `idle` 达上限 `daily_limit_reached` / `traveling` 不重复派遣；固定咖啡馆 `location_id=1`；幂等；401 自动轮换重试一次；退出码契约与 `checkin.py` 一致（0/1/2） |
+| `scripts/desktop_bridge.py` | **新增**。桌面辅助通道**只读**检测：定位 `workbuddy-reward-helper` 技能目录 + 扫描本地明文备份 token（同 reward-helper 口径的多重校验：同 uid、同域名、未过期），**不写任何文件**，不接管流程 |
+| `scripts/all-in-one.py` | **新增**。统一入口：一次完成「签到 + 旅行 + 桌面检测」，输出标记行 `CHECKIN_RESULT` / `TRAVEL_RESULT` / `TRAVEL_STATUS` / `DESKTOP_RESULT` / `HEALED` / `ALLINONE`；`--no-checkin` / `--no-travel` / `--json` / **`--no-heal`** |
+| `scripts/all-in-one.py`（续） | **新增自愈机制**：移动通道凭证失效（退出码 2）**且**桌面通道可用时，自动调 `reward-helper main.py all`（`WB_REWARD_ALLOW_BACKUP=1`）用桌面备份 token 补做签到+旅行，输出 `ALLINONE=HEALED` + 报警行，退出码 **0**（业务目标已达成，但问题必须被看见） |
+| `scripts/wbcommon.py` | 新增旅行 API 常量（`TRAVEL_STATUS/DEPART/CLAIM_API`）、`TRAVEL_UA`、`TRAVEL_LOCATION_ID`、`http_get()`、`build_travel_headers()`（Bearer + `X-User-Id` + 专用 UA） |
+| `scripts/doctor.py` | 新增 3 项检查：「旅行模块」（travel.py + wbcommon 常量）、「桌面辅助通道」（reward-helper + 有效备份）、「统一入口」（all-in-one.py）；必需脚本清单补 3 个；**修复 bug**：`rotated_at` 带 `+08:00` 时区，与 naive `datetime.now()` 相减抛异常，改为时区感知比较 |
+| `scripts/daily-checkin.sh` | 支持 `all｜checkin｜travel` 三动作（默认 `all`），重试与失败后置 `doctor.py` 根因诊断对三动作均生效 |
+| `SKILL.md` | version 1.4.0；新增「双通道架构」章节（主/辅职责表、统一入口、自愈机制、旅行状态机）；新增经验教训 #15（关键路径必须与旁路解耦）#16（报警与自愈要并存） |
+| `README.md` | v1.4.0：新增「签到与旅行合一，失效会自动回退」设计章节、自愈决策表、`all-in-one` 标记行契约、命令速查与目录结构更新、变更日志 |
+| `USAGE.md` | 补 v1.4.0 用法：`all` 统一入口、自愈结果怎么看、旅行「还在路上」不是失败 |
+| `_meta.json` | version 1.3.0 → 1.4.0 |
+
+### 双通道职责（一句话版）
+
+| 通道 | 角色 | 实现 | 依赖 |
+|------|------|------|------|
+| **移动（主）** | 签到 + 旅行，全部功能 | `checkin.py` + `travel.py`（短信登录双令牌，每次运行自动轮换） | 仅网络，零 PC |
+| **桌面（辅）** | 仅检测 + 自愈补做 | `desktop_bridge.py`（只读检测）/ `reward-helper main.py all`（仅自愈时调用） | reward-helper 技能在 + 桌面端登录过 |
+
+## 三、从 v1.3.0 升级（config.json 完全兼容）
+
+```bash
+# 1) 解包覆盖（保持目录名不变，不要加 -v2 / -new 后缀）
+unzip workbuddy-mobile-checkin-v1.4.0.zip -d ~/.codebuddy/skills/
+
+# 2) 自检（应看到「旅行模块」「桌面辅助通道」「统一入口」三项）
+python3 ~/.codebuddy/skills/workbuddy-mobile-checkin/scripts/doctor.py
+
+# 3) 跑一次统一入口（签到幂等：今天签过会 SKIP，不会重复领取）
+python3 ~/.codebuddy/skills/workbuddy-mobile-checkin/scripts/all-in-one.py
+```
+
+凭证无需任何迁移：`config.json` 结构未变，`travel.py` 复用同一份 `access_token` / `uid` / `domain`。
+升级后第一次运行若输出 `TRAVEL_STATUS=departed`（刚派遣）或 `traveling`（还在路上），均属正常。
+
+> 桌面回退是**可选**的。没有装 `workbuddy-reward-helper` 的纯手机环境，`DESKTOP_RESULT=NO_SKILL` 只是提示，不影响签到与旅行。
+
+## 四、定时任务（改成 `all`，一条命令管两件事）
+
+```
+S=/root/.codebuddy/checkin/daily-checkin.sh; if [ -f "$S" ]; then bash "$S" all; else bash /root/.codebuddy/skills/workbuddy-mobile-checkin/scripts/daily-checkin.sh all; fi
+```
+
+`all` = 签到 + 旅行 + 桌面检测。也可写 `checkin`（只签到）或 `travel`（只旅行）。
+
+建议两次调度：
+
+| 时刻 | 动作 | 说明 |
+|---|---|---|
+| 早间 | `all` | 签到 + 派猫出门 |
+| 午后 | `all` | 签到幂等 SKIP + 收猫领奖励（旅行时长服务端浮动 1–4 小时，`traveling` 属正常） |
+
+任何一步失败都有明确退出码，调度方只需认 `0/1/2`；`HEALED=yes` 时必须报警并提示重走短信登录。
+
+## 五、发布前自验记录（2026-12-14，本机实测）
+
+| 验证项 | 方法 | 结果 |
+|---|---|---|
+| 语法 | `ast.parse` 全量脚本（不产 `__pycache__`） | ✅ 通过 |
+| 正常路径 | `all-in-one.py` 实跑 | ✅ `ALLINONE=OK`：签到 `SKIP`（连续 71 天 / 7100 分，`rotated=yes`）+ 旅行 `traveling`（猫 13:19 到达）+ `DESKTOP_RESULT=OK`（2 份有效备份，最新到期 2027-06-23） |
+| **自愈路径** | 注入失效 token 模拟移动凭证失效 | ✅ 第 4 步自动触发 → 桌面通道补做成功 → `ALLINONE=HEALED` + 报警行，退出码 0 |
+| 禁自愈 | `--no-heal` 同条件复跑 | ✅ 只报警不干活，`ALLINONE=FAIL` |
+| 无副作用 | 自愈测试后复跑真实通道 | ✅ `ALLINONE=OK`，凭证链未受影响 |
+| doctor | 十项检查 | ✅ 结论「环境健康」，含新增 3 项 |
+| 泄漏自检 | 全包 grep `eyJ` / `config.json` / `*.bak` / 日志 | ✅ 无明文令牌、无凭证文件、无 `__pycache__`、无编辑备份 |
+
+## 六、上传到技能仓库
+
+打包产物：`workbuddy-mobile-checkin-v1.4.0.zip`（需过泄漏自检）
+
+1. 浏览器打开 **https://www.skillhub.cn/publish**（需登录技能作者账号）
+2. 选择「更新已有技能」，slug 填 `workbuddy-mobile-checkin`
+3. 上传 zip，版本号确认 `1.4.0`，发布
+4. 发布后在技能详情页确认文件列表：`scripts/` 下应有 **10 个文件**
+   （`wbcommon.py` / `checkin.py` / `travel.py` / `desktop_bridge.py` / `all-in-one.py` /
+   `sms-login.py` / `setup.py` / `doctor.py` / `skill_guard.py` / `daily-checkin.sh`），
+   缺 `travel.py` 或 `all-in-one.py` 说明传错了包（只传了 1.3.0 的包）。
+
+> 自动化会话内上传会被沙箱策略拦截（auth.proxy 对上传路径返回 403），上传动作需本人在浏览器完成。
+> GitHub 仓库同步需单独 push，两者不是同一条链路。
+
+## 七、已知权衡（不阻断发布，写在这里备查）
+
+- **自愈成功后退出码仍为 0**：有人认为凭证失效就该返回 2。取舍是——业务目标（签到+派猫）确实达成了，报 2 会让调度方把「已完成」当「失败」；但报警行与 `HEALED=yes` 不会省，下次运行还会再次尝试移动通道，问题不会潜伏。
+- **桌面通道只检测不自愈时静默失败**：检查本身失败（异常）只 warn，不阻断——诊断信息不该把签到拖下水。
+- **旅行时长浮动（服务端 1–4 小时）**：午后调度命中 `traveling` 是常态，不是 bug。奖励可次日领取，不会丢失。
+- **桌面回退依赖 `reward-helper` 的本地明文备份 token**：该 token 目前主份到期 2027-01-06，滚动备份多为 2026-11-09（实测仍有效，说明该口径偏保守）。若客户端登录态变更导致备份全失效，自愈能力降级，但移动主通道不受影响。
+- **旅行接口 UA 硬编码 `WorkBuddy/5.3.14`**：服务端若校验 UA 版本，需随客户端升级更新，否则旅行步骤会以 `TRAVEL_RESULT=1` 暴露，签到不受影响。
+
+---
+
+# 附录 · v1.3.0 发布说明（历史存档）
 
 > 发布日期：2026-10-23 ｜ 适用：手机端 WorkBuddy（移动优先）｜ 基线版本：v1.2.0
 
