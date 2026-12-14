@@ -7,11 +7,11 @@
 
 > Naming: Chinese name **WorkBuddy 手机签到积分** ｜ English identifier **workbuddy-mobile-checkin** (identical across the GitHub repo name, the ClawHub slug and the skill folder; the legacy ClawHub slug `wbd-checkin` is merged and 307-redirects here)
 
-> Daily check-in, credit claiming and streak lookup from a phone, a cloud sandbox, or any machine without the WorkBuddy desktop client — and it walks the cat (Buddy travel) on the way out.
+> Daily check-in, credit claiming and streak lookup in any environment that **already has WorkBuddy installed** — phone, cloud sandbox, or desktop client — and it walks the cat (Buddy travel) on the way out.
 >
-> **One line: you never have to remember to boot a computer again — not for check-in, not for the cat.**
+> **One line: you never have to remember to boot a computer again — but the runtime still needs WorkBuddy (phone app / cloud sandbox / desktop client, any one of them).**
 
-`v1.4.1` ｜ SMS-code auth (zero PC dependency) ｜ proactive dual-token rotation (fully automatic long-term) ｜ check-in + Buddy travel ｜ mobile primary / desktop fallback self-heal ｜ local only, plain-text code
+`v1.4.3` ｜ SMS-code auth (no need to keep a computer running) ｜ proactive dual-token rotation (fully automatic long-term) ｜ check-in + Buddy travel ｜ mobile primary / desktop fallback self-heal ｜ local only, plain-text code
 
 ---
 
@@ -127,7 +127,7 @@ git clone https://github.com/windcool18-maker/workbuddy-mobile-checkin.git \
 Grab the zip from [Releases](https://github.com/windcool18-maker/workbuddy-mobile-checkin/releases):
 
 ```bash
-unzip workbuddy-mobile-checkin-v1.4.1.zip -d ~/.codebuddy/skills/
+unzip workbuddy-mobile-checkin-v1.4.3.zip -d ~/.codebuddy/skills/
 # yields ~/.codebuddy/skills/workbuddy-mobile-checkin/
 ```
 
@@ -276,7 +276,7 @@ The standard four-step repair, in order:
 1. **Clear the field** — delete every old copy (confirm there is no `config.json` inside first; if there is, copy it to the skill root)
 2. **Install one copy** — a single directory name, no suffix
 3. **Open a new conversation** — the step most often missed; old conversations read the old snapshot
-4. **Verify identity + run once** — confirm version 1.4.1 and complete capabilities (including `travel.py` / `all-in-one.py`), then execute
+4. **Verify identity + run once** — confirm version 1.4.3 and complete capabilities (including `travel.py` / `all-in-one.py`), then execute
 
 Common symptoms:
 

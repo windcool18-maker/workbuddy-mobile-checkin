@@ -7,11 +7,11 @@
 
 > 名称约定：中文名 **WorkBuddy 手机签到积分** ｜ 英文标识 **workbuddy-mobile-checkin**（GitHub 仓库名、ClawHub slug、技能目录三处完全一致；ClawHub 旧 slug `wbd-checkin` 已合并并 307 跳转到本条目）
 
-> 在手机端、云端沙箱，或任何一台没装 WorkBuddy 电脑客户端的机器上，完成每日签到、领积分、查连续天数，顺便把猫派出去旅行（Buddy 旅行）。
+> 在**装了 WorkBuddy 的环境**里——手机端、云端沙箱，或电脑客户端——完成每日签到、领积分、查连续天数，顺便把猫派出去旅行（Buddy 旅行）。
 >
-> **一句话：签到和派猫这件事，从此不用记得开电脑。**
+> **一句话：签到和派猫这件事，从此不用记得开电脑；但运行环境要先装好 WorkBuddy（手机端 / 云端沙箱 / 电脑客户端，任选其一）。**
 
-`v1.4.1` ｜ 短信验证码授权（零 PC 依赖）｜ 双令牌主动轮换（长期全自动）｜ 签到 + Buddy 旅行双能力 ｜ 移动主通道 / 桌面回退自愈 ｜ 纯本地、代码明文
+`v1.4.3` ｜ 短信验证码授权（无需保持电脑开机）｜ 双令牌主动轮换（长期全自动）｜ 签到 + Buddy 旅行双能力 ｜ 移动主通道 / 桌面回退自愈 ｜ 纯本地、代码明文
 
 ---
 
@@ -128,7 +128,7 @@ git clone https://github.com/windcool18-maker/workbuddy-mobile-checkin.git \
 从 [Releases](https://github.com/windcool18-maker/workbuddy-mobile-checkin/releases) 取 zip：
 
 ```bash
-unzip workbuddy-mobile-checkin-v1.4.1.zip -d ~/.codebuddy/skills/
+unzip workbuddy-mobile-checkin-v1.4.3.zip -d ~/.codebuddy/skills/
 # 得到 ~/.codebuddy/skills/workbuddy-mobile-checkin/
 ```
 
@@ -276,7 +276,7 @@ workbuddy-mobile-checkin/
 1. **清场** —— 删掉所有旧副本（删前确认目录内无 `config.json`，有的话先复制到技能根）
 2. **装一份** —— 只用一个目录名，不要带后缀
 3. **新开对话** —— 最容易漏的一步，旧对话读的是旧快照
-4. **验身份 + 签一次** —— 确认版本 1.4.1、能力齐全（含 `travel.py` / `all-in-one.py`），再执行
+4. **验身份 + 签一次** —— 确认版本 1.4.3、能力齐全（含 `travel.py` / `all-in-one.py`），再执行
 
 常见症状对照：
 
