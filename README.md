@@ -1,5 +1,7 @@
 # WorkBuddy 手机签到 · workbuddy-mobile-checkin
 
+> **中文** | [English](README.en.md)
+
 > 在手机端、云端沙箱，或任何一台没装 WorkBuddy 电脑客户端的机器上，完成每日签到、领积分、查连续天数，顺便把猫派出去旅行（Buddy 旅行）。
 >
 > **一句话：签到和派猫这件事，从此不用记得开电脑。**
@@ -228,7 +230,8 @@ python3 checkin.py --refresh-policy never   # 纯被动续期（v1.2.0 行为，
 workbuddy-mobile-checkin/
 ├── SKILL.md                 技能主文档（AI 读取的入口，含决策树与经验教训）
 ├── _meta.json               版本元数据
-├── README.md                本文件
+├── README.md                本文件（中文，主版本）
+├── README.en.md             英文版说明（内容同上，可切换语言）
 ├── USAGE.md                 面向用户：故障成因、30 秒体检、四步修复、症状对照表
 ├── RELEASE-NOTES.md         面向维护者：变更清单、自验记录、发布步骤
 └── scripts/
@@ -326,6 +329,7 @@ workbuddy-mobile-checkin/
 - `doctor.py`：新增「旅行模块」「桌面辅助通道」「统一入口」三项检查；**修复** `rotated_at` 带时区导致 `datetime` 相减报错的 bug
 - `daily-checkin.sh`：支持 `all｜checkin｜travel` 三动作，默认 `all`；重试与失败后置诊断对三动作均生效
 - `SKILL.md`：升 v1.4.0，补双通道架构、自愈机制、旅行状态机文档
+- `README.md` / `README.en.md`：中文为主、英文可切换的双语说明
 
 **设计取舍**：桌面通道做成「检测 + 报警 + 按需自愈」，而不是静默自动切换。静默切换会把凭证链断裂掩盖到下一次双重失效，等于把 24 小时暴露变成无限期潜伏。
 
