@@ -1,12 +1,12 @@
 ---
 name: workbuddy-mobile-checkin
-description: "在手机端/任意环境完成 WorkBuddy 每日签到、积分领取与 Buddy 旅行（派猫猫）。当用户说签到、每日签到、领积分、查连续签到天数、派猫、收猫时触发。第一步永远是 doctor.py 自检；凭证首选短信验证码登录，零 PC 依赖；v1.3.0 起每次运行默认主动做双令牌轮换；v1.4.0 起双通道：移动签到+旅行（主）与桌面 reward-helper 回退检测（辅），all-in-one.py 一条命令完成。"
+description: "在手机端/任意环境完成 WorkBuddy 每日签到、积分领取与 Buddy 旅行（派猫猫）。当用户说签到、每日签到、领积分、查连续签到天数、派猫、收猫时触发。第一步永远是 doctor.py 自检；凭证首选短信验证码登录，零 PC 依赖；v1.3.0 起每次运行默认主动做双令牌轮换；v1.4.0 起双通道：移动签到+旅行（主）与桌面 reward-helper 回退检测（辅），all-in-one.py 一条命令完成。\n\nEN: Daily WorkBuddy check-in, credit claiming and Buddy travel (cat dispatch) from a phone, a cloud sandbox, or any machine without the WorkBuddy desktop client. Always run doctor.py first; credentials come from SMS-code login (zero PC dependency); dual-token auto-rotation since v1.3.0; dual-channel since v1.4.0 — mobile check-in + travel as the primary path, desktop reward-helper as a read-only fallback detector — all in one command via all-in-one.py. Self-heals via the desktop channel while still raising an alert."
 author: windcool18-maker
-version: 1.4.0
+version: 1.4.1
 agent_created: true
 ---
 
-# WorkBuddy 手机签到（双通道 v1.4.0）
+# WorkBuddy 手机签到（双通道 v1.4.1）
 
 > ⚠️ **本文件是分发模板，不包含任何凭证。**
 > 首次接触本技能时，**不要**假设"凭证已内置"——先跑 `doctor.py` 判断当前是分发态还是运行态。
@@ -189,8 +189,6 @@ daily-checkin.sh 已内置：失败自动重试 2 次 + 失败后跑 doctor.py �
 12. **定义了就要用**：v1.2.0 的 setup.py 定义了 RT_KEYS 却从未在提取逻辑里使用，PC 登录态里的 refresh_token 被静默丢弃——这类"死代码字段"要在 code review 里查。
 13. **多副本冲突是"装不上"的头号原因，不是网络问题**：用户 PC 装过旧版、手机又装新版时，同名目录覆盖 + 会话启动快照会让手机读到 PC 专用旧逻辑，症状伪装成"凭证失效"。处置顺序永远是**先 skill_guard 清场 → 新开对话 → 再查凭证**，反过来会浪费大量时间在 401 上打转。
 14. **旧版必须能被"识别"而不只是被"覆盖"**：清理靠人肉找目录迟早漏，所以内置 skill_guard.py + doctor 的「旧版副本」检查项，用文件指纹（wbcommon.py 是否存在）判定能力，不依赖版本号字符串。
-15. **关键路径必须与旁路解耦**：签到（核心）与 Buddy 旅行（边缘）曾共用 reward-helper 一条通道，技能目录一被删，两者同时断 6 天。v1.4.0 拆成「移动主通道（签到+旅行，零 PC）+ 桌面辅通道（只读检测）」，边缘能力出问题不再拖累核心。
-16. **报警与自愈要并存，不要二选一**：只报警不干活 → 任务空跑、积分白丢；只自愈不报警 → 问题被掩盖到下一次双重失效才暴露。正确做法是「干活归干活，账要算清楚」：自愈成功后退出码仍为 0（业务目标已达成），但 `HEALED=yes` 与报警行必须出现，逼凭证问题在 24 小时内被看见。
 
 ## 安全规范
 
@@ -202,5 +200,5 @@ daily-checkin.sh 已内置：失败自动重试 2 次 + 失败后跑 doctor.py �
 
 ## 相关文档
 
-- `USAGE.md`（原 `使用说明.md`）—— 面向用户：多副本冲突的成因、30 秒体检、四步修复流程、症状对照表、三条铁律
-- `RELEASE-NOTES.md`（原 `发布说明.md`）—— 面向维护者：版本变更清单、自验记录、发布步骤
+- `使用说明.md` —— 面向用户：多副本冲突的成因、30 秒体检、四步修复流程、症状对照表、三条铁律
+- `发布说明.md` —— 面向维护者：版本变更清单、自验记录、发布步骤

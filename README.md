@@ -9,7 +9,7 @@
 >
 > **一句话：签到和派猫这件事，从此不用记得开电脑。**
 
-`v1.4.0` ｜ 短信验证码授权（零 PC 依赖）｜ 双令牌主动轮换（长期全自动）｜ 签到 + Buddy 旅行双能力 ｜ 移动主通道 / 桌面回退自愈 ｜ 纯本地、代码明文
+`v1.4.1` ｜ 短信验证码授权（零 PC 依赖）｜ 双令牌主动轮换（长期全自动）｜ 签到 + Buddy 旅行双能力 ｜ 移动主通道 / 桌面回退自愈 ｜ 纯本地、代码明文
 
 ---
 
@@ -126,7 +126,7 @@ git clone https://github.com/windcool18-maker/workbuddy-mobile-checkin.git \
 从 [Releases](https://github.com/windcool18-maker/workbuddy-mobile-checkin/releases) 取 zip：
 
 ```bash
-unzip workbuddy-mobile-checkin-v1.4.0.zip -d ~/.codebuddy/skills/
+unzip workbuddy-mobile-checkin-v1.4.1.zip -d ~/.codebuddy/skills/
 # 得到 ~/.codebuddy/skills/workbuddy-mobile-checkin/
 ```
 
@@ -274,7 +274,7 @@ workbuddy-mobile-checkin/
 1. **清场** —— 删掉所有旧副本（删前确认目录内无 `config.json`，有的话先复制到技能根）
 2. **装一份** —— 只用一个目录名，不要带后缀
 3. **新开对话** —— 最容易漏的一步，旧对话读的是旧快照
-4. **验身份 + 签一次** —— 确认版本 1.4.0、能力齐全（含 `travel.py` / `all-in-one.py`），再执行
+4. **验身份 + 签一次** —— 确认版本 1.4.1、能力齐全（含 `travel.py` / `all-in-one.py`），再执行
 
 常见症状对照：
 
@@ -319,6 +319,11 @@ workbuddy-mobile-checkin/
 ---
 
 ## 更新日志
+
+### v1.4.1（2026-12-14）
+
+- **说明中英双语**：`SKILL.md` 的 `description` 追加 English summary，ClawHub / 技能市场的列表摘要可中英对照；README 双语（`README.md` / `README.en.md`，顶部徽章切换）此前已就位。
+- **仅文档与元数据**：脚本、退出码契约、自愈行为零改动，可直接从 1.4.0 平滑升级。
 
 ### v1.4.0（2026-12-14）
 

@@ -9,7 +9,7 @@
 >
 > **One line: you never have to remember to boot a computer again — not for check-in, not for the cat.**
 
-`v1.4.0` ｜ SMS-code auth (zero PC dependency) ｜ proactive dual-token rotation (fully automatic long-term) ｜ check-in + Buddy travel ｜ mobile primary / desktop fallback self-heal ｜ local only, plain-text code
+`v1.4.1` ｜ SMS-code auth (zero PC dependency) ｜ proactive dual-token rotation (fully automatic long-term) ｜ check-in + Buddy travel ｜ mobile primary / desktop fallback self-heal ｜ local only, plain-text code
 
 ---
 
@@ -125,7 +125,7 @@ git clone https://github.com/windcool18-maker/workbuddy-mobile-checkin.git \
 Grab the zip from [Releases](https://github.com/windcool18-maker/workbuddy-mobile-checkin/releases):
 
 ```bash
-unzip workbuddy-mobile-checkin-v1.4.0.zip -d ~/.codebuddy/skills/
+unzip workbuddy-mobile-checkin-v1.4.1.zip -d ~/.codebuddy/skills/
 # yields ~/.codebuddy/skills/workbuddy-mobile-checkin/
 ```
 
@@ -274,7 +274,7 @@ The standard four-step repair, in order:
 1. **Clear the field** — delete every old copy (confirm there is no `config.json` inside first; if there is, copy it to the skill root)
 2. **Install one copy** — a single directory name, no suffix
 3. **Open a new conversation** — the step most often missed; old conversations read the old snapshot
-4. **Verify identity + run once** — confirm version 1.4.0 and complete capabilities (including `travel.py` / `all-in-one.py`), then execute
+4. **Verify identity + run once** — confirm version 1.4.1 and complete capabilities (including `travel.py` / `all-in-one.py`), then execute
 
 Common symptoms:
 
@@ -319,6 +319,11 @@ This was not "designed"; it was forced out of a few failures. The process is wri
 ---
 
 ## Changelog
+
+### v1.4.1 (2026-12-14)
+
+- **Bilingual summary**: an English paragraph was appended to `SKILL.md`'s `description`, so ClawHub and marketplace listing summaries read in both Chinese and English; the bilingual README (`README.md` / `README.en.md`, badge switcher at the top) was already in place.
+- **Docs and metadata only**: no script, exit-code or self-heal behaviour changed — a drop-in upgrade from 1.4.0.
 
 ### v1.4.0 (2026-12-14)
 
