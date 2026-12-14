@@ -1,9 +1,11 @@
-# WorkBuddy Mobile Check-in · workbuddy-mobile-checkin
+# WorkBuddy Mobile Check-in & Credits · workbuddy-mobile-checkin
 
 [![中文](https://img.shields.io/badge/README-%E4%B8%AD%E6%96%87-lightgrey?style=for-the-badge)](README.md)
 [![English](https://img.shields.io/badge/README-English-0366d6?style=for-the-badge)](README.en.md)
 
 > Language: **English** (current) ｜ [中文说明](README.md) ← click a badge or this link for Chinese
+
+> Naming: Chinese name **WorkBuddy 手机签到积分** ｜ English identifier **workbuddy-mobile-checkin** (identical across the GitHub repo name, the ClawHub slug and the skill folder; the legacy ClawHub slug `wbd-checkin` is merged and 307-redirects here)
 
 > Daily check-in, credit claiming and streak lookup from a phone, a cloud sandbox, or any machine without the WorkBuddy desktop client — and it walks the cat (Buddy travel) on the way out.
 >

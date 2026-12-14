@@ -2,11 +2,11 @@
 name: workbuddy-mobile-checkin
 description: "在手机端/任意环境完成 WorkBuddy 每日签到、积分领取与 Buddy 旅行（派猫猫）。当用户说签到、每日签到、领积分、查连续签到天数、派猫、收猫时触发。第一步永远是 doctor.py 自检；凭证首选短信验证码登录，零 PC 依赖；v1.3.0 起每次运行默认主动做双令牌轮换；v1.4.0 起双通道：移动签到+旅行（主）与桌面 reward-helper 回退检测（辅），all-in-one.py 一条命令完成。\n\nEN: Daily WorkBuddy check-in, credit claiming and Buddy travel (cat dispatch) from a phone, a cloud sandbox, or any machine without the WorkBuddy desktop client. Always run doctor.py first; credentials come from SMS-code login (zero PC dependency); dual-token auto-rotation since v1.3.0; dual-channel since v1.4.0 — mobile check-in + travel as the primary path, desktop reward-helper as a read-only fallback detector — all in one command via all-in-one.py. Self-heals via the desktop channel while still raising an alert."
 author: windcool18-maker
-version: 1.4.1
+version: 1.4.2
 agent_created: true
 ---
 
-# WorkBuddy 手机签到（双通道 v1.4.1）
+# WorkBuddy 手机签到积分（双通道 v1.4.2）
 
 > ⚠️ **本文件是分发模板，不包含任何凭证。**
 > 首次接触本技能时，**不要**假设"凭证已内置"——先跑 `doctor.py` 判断当前是分发态还是运行态。

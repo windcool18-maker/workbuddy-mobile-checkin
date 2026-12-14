@@ -1,9 +1,11 @@
-# WorkBuddy 手机签到 · workbuddy-mobile-checkin
+# WorkBuddy 手机签到积分 · workbuddy-mobile-checkin
 
 [![中文](https://img.shields.io/badge/README-%E4%B8%AD%E6%96%87-d73a49?style=for-the-badge)](README.md)
 [![English](https://img.shields.io/badge/README-English-lightgrey?style=for-the-badge)](README.en.md)
 
 > 语言：**中文**（当前）｜ [English README](README.en.md) ← 点徽章或这里看英文版
+
+> 名称约定：中文名 **WorkBuddy 手机签到积分** ｜ 英文标识 **workbuddy-mobile-checkin**（GitHub 仓库名、ClawHub slug、技能目录三处完全一致；ClawHub 旧 slug `wbd-checkin` 已合并并 307 跳转到本条目）
 
 > 在手机端、云端沙箱，或任何一台没装 WorkBuddy 电脑客户端的机器上，完成每日签到、领积分、查连续天数，顺便把猫派出去旅行（Buddy 旅行）。
 >
