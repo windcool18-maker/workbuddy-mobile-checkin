@@ -1,8 +1,17 @@
 # WorkBuddy 手机签到积分 · 发布说明
 
-> 发布日期：2026-12-14 ｜ 适用：手机端 / 任意环境（移动优先，双通道）｜ 基线版本：v1.3.0
+> 发布日期：2026-12-14 ｜ 适用：已安装 WorkBuddy 的环境（手机客户端为主通道，电脑客户端为回退自愈）｜ 基线版本：v1.3.0
 
-> **最新：v1.4.3（2026-12-14）隐私清理重建补丁**
+> **最新：v1.4.4（2026-12-14）文档口径修正补丁**
+> - 修正 `SKILL.md` description：「手机端/任意环境」「any machine without the WorkBuddy desktop client」与事实相反——本技能需 WorkBuddy 作宿主，改为「已安装 WorkBuddy 的环境（手机客户端 / 电脑客户端 / 云端沙箱）」。
+> - 全文路径由 `~/.codebuddy/skills/...` 改为 `~/.workbuddy/skills/...`，并统一用 `ls -d ...workbuddy-mobile-checkin* | head -1` 定位，兼容市场安装的 `__skillhub` 后缀。
+> - 定时任务指令去掉硬编码 `/root/.codebuddy/...`（macOS 不存在），改为按技能目录定位。
+> - `doctor.py`：「定时任务入口」检查原先写死 `/root` 路径，非 Linux-root 环境必红且修复命令不可用；改为跨平台候选 + `warn_only`，不再影响健康判定。
+> - 经验教训 14 → 16 条（补上 README 早已引用的「关键路径与旁路解耦」「报警与自愈并存」）。
+> - 计数修正：doctor「十项」→「十三项」；`TRAVEL_STATUS` 补 `dry_run`；凭证「三处」→「最多三处，macOS 实际两处」。
+> - **功能零改动**：脚本仅 `doctor.py` 该项检查的逻辑修正，签到/旅行/退出码契约/自愈行为不变。
+
+> **历史：v1.4.3（2026-12-14）隐私清理重建补丁**
 > - 移除文档与脚本中的个人称呼（自愈段落、架构标题、`all-in-one.py` docstring），架构标题不再挂旧版本号。
 > - `SKILL.md` 的 `author` 由个人名改为公开账号 `windcool18-maker`。
 > - 功能、退出码契约、自愈行为**零改动**；因 ClawHub 版本号不可复用，重建发布为 1.4.3。
@@ -71,7 +80,7 @@ python3 ~/.codebuddy/skills/workbuddy-mobile-checkin/scripts/all-in-one.py
 ## 四、定时任务（改成 `all`，一条命令管两件事）
 
 ```
-S=/root/.codebuddy/checkin/daily-checkin.sh; if [ -f "$S" ]; then bash "$S" all; else bash /root/.codebuddy/skills/workbuddy-mobile-checkin/scripts/daily-checkin.sh all; fi
+SK=$(ls -d "$HOME"/.workbuddy/skills/workbuddy-mobile-checkin*/ 2>/dev/null | head -1); bash "${SK}scripts/daily-checkin.sh" all
 ```
 
 `all` = 签到 + 旅行 + 桌面检测。也可写 `checkin`（只签到）或 `travel`（只旅行）。
@@ -182,7 +191,7 @@ python3 ~/.codebuddy/skills/workbuddy-mobile-checkin/scripts/checkin.py --no-not
 ## 四、定时任务（与 v1.2.0 相同的指令，行为更强）
 
 ```
-S=/root/.codebuddy/checkin/daily-checkin.sh; if [ -f "$S" ]; then bash "$S"; else bash /root/.codebuddy/skills/workbuddy-mobile-checkin/scripts/daily-checkin.sh; fi
+SK=$(ls -d "$HOME"/.workbuddy/skills/workbuddy-mobile-checkin*/ 2>/dev/null | head -1); bash "${SK}scripts/daily-checkin.sh" all
 ```
 
 每天一次的执行时序：**轮换令牌 → 回写三处配置 → 查状态 → 签到/跳过 → 汇报**。

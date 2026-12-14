@@ -11,7 +11,7 @@
 >
 > **One line: you never have to remember to boot a computer again — but the runtime still needs WorkBuddy (phone app / cloud sandbox / desktop client, any one of them).**
 
-`v1.4.3` ｜ SMS-code auth (no need to keep a computer running) ｜ proactive dual-token rotation (fully automatic long-term) ｜ check-in + Buddy travel ｜ mobile primary / desktop fallback self-heal ｜ local only, plain-text code
+`v1.4.4` ｜ SMS-code auth (no desktop login state, no need to keep a computer on) ｜ proactive dual-token rotation (fully automatic long-term) ｜ check-in + Buddy travel ｜ **phone client is the primary channel; on credential failure it falls back to the desktop client, finishes the task and still alerts** ｜ local only, plain-text code
 
 ---
 
@@ -19,7 +19,7 @@
 
 | Item | Fact |
 |---|---|
-| Registry status | This skill was once listed on SkillHub, then flagged `malicious` and delisted — a static scan matched "phone-number verification-code login automation". The code was not obfuscated or changed to evade it, and stays public as-is |
+| Registry status | It was flagged `malicious` and delisted on SkillHub once (a static scan matched "phone-number verification-code login automation"; the code was neither obfuscated nor changed to evade it). ClawHub and GitHub are now the primary channels; current version is v1.4.4 |
 | What you get | Zero PC dependency on mobile: `send` code → `verify` code → token. After that both tokens rotate automatically, no monthly re-auth. Since v1.4.0 Buddy travel (send/recall the cat) is handled too |
 | Where its boundary is | The code is delivered by the platform to *your own* phone and must be echoed back to obtain a token. The script cannot bypass this and cannot obtain credentials for anyone else's account |
 | Known weakness | `send --phone` takes a free-form argument and has no local rate limit. If redistributed, it could be used to trigger login SMS to unrelated numbers (no credentials obtained, but it is harassment) |
@@ -89,9 +89,10 @@ The desktop fallback is still there, but it now **detects, alerts, and heals on 
 
 | Scenario | Behavior |
 |---|---|
-| Mobile channel healthy | Normal check-in + send/recall cat; nothing on the desktop is touched |
-| Mobile credentials expired **and** desktop backup usable | **Self-heal**: automatically uses the desktop backup token to complete check-in + travel, prints `ALLINONE=HEALED` plus an alert line telling you to re-run SMS login |
-| Mobile credentials expired and desktop unusable | Exit code `2`, explicitly asking you to re-authorize |
+| Phone-client channel healthy | Normal check-in + send/recall cat; nothing on the desktop is touched |
+| Phone-channel **credentials failed** **and** desktop backup usable | **Self-heal**: automatically uses the desktop backup token to complete check-in + travel, prints `ALLINONE=HEALED` plus an alert line telling you to re-run SMS login |
+| Credentials failed and desktop unusable | Exit code `2`, explicitly asking you to re-authorize |
+| Network/API failure (exit code `1`) | **No fallback**: `daily-checkin.sh` retries twice, then reports `PARTIAL` |
 | Desktop channel missing | Only notes "desktop fallback unavailable"; mobile channel is unaffected |
 
 Why not "silently switch over"? Because silent fallback hides the problem — you would never learn that the SMS token chain broke, until the desktop token also expires and both die together. **Do the work, but keep the books honest.** Add `--no-heal` to disable self-healing and keep alert-only behavior.
@@ -119,7 +120,7 @@ Please install @user_29df127f/workbuddy-mobile-checkin following https://skillhu
 
 ```bash
 git clone https://github.com/windcool18-maker/workbuddy-mobile-checkin.git \
-  ~/.codebuddy/skills/workbuddy-mobile-checkin
+  ~/.workbuddy/skills/workbuddy-mobile-checkin
 ```
 
 **Option C: download the Release package**
@@ -127,9 +128,11 @@ git clone https://github.com/windcool18-maker/workbuddy-mobile-checkin.git \
 Grab the zip from [Releases](https://github.com/windcool18-maker/workbuddy-mobile-checkin/releases):
 
 ```bash
-unzip workbuddy-mobile-checkin-v1.4.3.zip -d ~/.codebuddy/skills/
-# yields ~/.codebuddy/skills/workbuddy-mobile-checkin/
+unzip workbuddy-mobile-checkin-v1.4.4.zip -d ~/.workbuddy/skills/
+# yields ~/.workbuddy/skills/workbuddy-mobile-checkin/
 ```
+
+About paths: WorkBuddy installs skills under `~/.workbuddy/skills/`, CodeBuddy under `~/.codebuddy/skills/`. A marketplace install may append a `__skillhub` suffix (e.g. `workbuddy-mobile-checkin__skillhub`). Commands below therefore locate the folder with `ls -d ~/.workbuddy/skills/workbuddy-mobile-checkin* | head -1`, which works for both cases.
 
 Install discipline: use exactly one directory name, `workbuddy-mobile-checkin`. Do not create "coexisting" copies with `-new` / `-v2` / `-bak` suffixes — that only creates a second source of conflict.
 
@@ -146,7 +149,7 @@ Reply with the code you receive. Tokens are written to all three config location
 Or run it yourself:
 
 ```bash
-cd ~/.codebuddy/skills/workbuddy-mobile-checkin/scripts
+cd "$(ls -d ~/.workbuddy/skills/workbuddy-mobile-checkin* | head -1)/scripts"
 python3 sms-login.py send   --phone 13xxxxxxxxx
 python3 sms-login.py verify --phone 13xxxxxxxxx --code 123456
 python3 checkin.py --no-notify
@@ -157,7 +160,7 @@ python3 checkin.py --no-notify
 Create a daily automation task in WorkBuddy with this command:
 
 ```
-S=/root/.codebuddy/checkin/daily-checkin.sh; if [ -f "$S" ]; then bash "$S" all; else bash /root/.codebuddy/skills/workbuddy-mobile-checkin/scripts/daily-checkin.sh all; fi
+SK=$(ls -d "$HOME"/.workbuddy/skills/workbuddy-mobile-checkin*/ 2>/dev/null | head -1); bash "${SK}scripts/daily-checkin.sh" all
 ```
 
 `all` = check-in + travel + desktop channel detection (the v1.4.0 default). You can also use `checkin` (check-in only) or `travel` (travel only).
@@ -213,7 +216,7 @@ Extra marker lines from `all-in-one.py` (for schedulers):
 |---|---|---|
 | `CHECKIN_RESULT` | `0` / `1` / `2` | Check-in step exit code |
 | `TRAVEL_RESULT` | `0` / `1` / `2` | Travel step exit code |
-| `TRAVEL_STATUS` | `departed` / `claimed` / `traveling` / `daily_limit_reached` / `failed` | Send / recall state |
+| `TRAVEL_STATUS` | `departed` / `claimed` / `traveling` / `daily_limit_reached` / `dry_run` / `failed` | Send / recall state (`travel.py --dry-run` emits `dry_run`) |
 | `DESKTOP_RESULT` | `OK` / `NO_SKILL` / `NO_TOKEN` / `ERROR` | Desktop fallback availability |
 | `HEALED` | `yes` / `no` | Whether desktop self-heal completed this run |
 | `ALLINONE` | `OK` / `HEALED` / `PARTIAL` / `FAIL` | Overall verdict |
@@ -256,7 +259,7 @@ workbuddy-mobile-checkin/
 
 ## Privacy and security
 
-- **Credentials live in three local `config.json` files**: one volatile directory in the sandbox, one at the skill root, one under `scripts/`. A sandbox reset only loses the first one; the other two survive, so no re-authorization is needed.
+- **Credentials are written to every writable entry of the config-path table (three at most)**: the volatile directory in a Linux root sandbox, the skill root, and `scripts/`. A sandbox reset only loses the first one; the other two survive, so no re-authorization is needed. **On macOS the `/root` entry does not exist, so there are two in practice** — `2/3` from doctor is normal, not a gap.
 - File mode `0600`, atomic writes — corrupting one copy does not affect the others.
 - Every token in logs and terminal output is masked, e.g. `eyJhbGci****`.
 - The phone number is used only for this one token exchange, never stored locally; the script uploads nothing to any third party.
@@ -276,7 +279,7 @@ The standard four-step repair, in order:
 1. **Clear the field** — delete every old copy (confirm there is no `config.json` inside first; if there is, copy it to the skill root)
 2. **Install one copy** — a single directory name, no suffix
 3. **Open a new conversation** — the step most often missed; old conversations read the old snapshot
-4. **Verify identity + run once** — confirm version 1.4.3 and complete capabilities (including `travel.py` / `all-in-one.py`), then execute
+4. **Verify identity + run once** — confirm version 1.4.4 and complete capabilities (including `travel.py` / `all-in-one.py`), then execute
 
 Common symptoms:
 
@@ -309,7 +312,7 @@ Three hard rules:
 
 ## How it came to exist
 
-This was not "designed"; it was forced out of a few failures. The process is written up in the "Lessons learned" section of `SKILL.md` — 16 items now, a few key ones:
+This was not "designed"; it was forced out of a few failures. The process is written up in the "Lessons learned" section of `SKILL.md` — 16 items now (v1.4.4 made the document match that count), a few key ones:
 
 - **Runtime upgrades must flow back to the repository.** One upgrade happened only inside a sandbox runtime and was never committed to the skill package; a fresh sandbox pulled the old version and the entire upgrade was lost.
 - **Runtime scripts cannot live only in volatile directories**; the skill directory must keep a copy.
@@ -321,6 +324,29 @@ This was not "designed"; it was forced out of a few failures. The process is wri
 ---
 
 ## Changelog
+
+### v1.4.4 (2026-12-14)
+
+**Theme: make the docs match reality.** No behaviour changed; this release fixes places where the documentation disagreed with the code.
+
+- **Path handling**: every `~/.codebuddy/skills/...` became `~/.workbuddy/skills/...`, located via `ls -d ...workbuddy-mobile-checkin* | head -1` so the marketplace `__skillhub` suffix also works; the CodeBuddy path is documented separately
+- **Scheduler command**: the old command hard-coded `/root/.codebuddy/...` (a Linux root path that does not exist on macOS) and was replaced with a portable one
+- **Self-heal trigger stated precisely**: fallback happens only on **credential failure (exit 2)**; network/API failures (exit 1) are retried, never failed over
+- **`doctor.py` fixed**: the "scheduled-task entry" check hard-coded `/root` and therefore failed on every non-Linux-root machine with an unusable fix command; it now checks cross-platform candidates and is informational only
+- **`SKILL.md` description corrected**: "any environment" / "any machine without the WorkBuddy desktop client" was the opposite of the truth (this skill needs WorkBuddy as its host); it now reads "an environment where WorkBuddy is already installed"
+- **Lessons learned 14 → 16**: added the two lessons the README already cited but `SKILL.md` was missing
+- **Counts and values corrected**: doctor checks "ten" → "thirteen"; `TRAVEL_STATUS` gained `dry_run`; credential storage "three locations" → "three at most, two in practice on macOS"
+
+### v1.4.3 (2026-12-14)
+
+- **Privacy cleanup**: personal references removed from docs and scripts; `SKILL.md` `author` changed to the public account. ClawHub version numbers cannot be reused, so it was rebuilt under a new version
+- No behaviour, exit-code or self-heal change
+
+### v1.4.2 (2026-12-14)
+
+- **Naming unified**: Chinese name "WorkBuddy 手机签到积分", English identifier `workbuddy-mobile-checkin` (repo / ClawHub slug / skill folder / doc titles all identical)
+- The duplicated ClawHub entry `wbd-checkin` was merged; the old link 307-redirects
+- Docs and metadata only
 
 ### v1.4.1 (2026-12-14)
 
@@ -343,7 +369,7 @@ This was not "designed"; it was forced out of a few failures. The process is wri
 
 **Design trade-off**: the desktop channel was built as "detect + alert + heal on demand" rather than a silent automatic switch. A silent switch would hide a broken credential chain until the next double expiry — turning a 24-hour exposure into an indefinite latent failure.
 
-**Self-verification record**: normal path `ALLINONE=OK` (check-in SKIP + travel traveling + desktop OK); simulated credential expiry triggered `ALLINONE=HEALED` with the alert line printed; `--no-heal` alerts without acting; all ten `doctor.py` checks green.
+**Self-verification record**: normal path `ALLINONE=OK` (check-in SKIP + travel traveling + desktop OK); simulated credential expiry triggered `ALLINONE=HEALED` with the alert line printed; `--no-heal` alerts without acting; all thirteen `doctor.py` checks pass (the “scheduled-task entry” check is optional and may show a warning; it does not affect the health verdict).
 
 ### v1.3.0 (2026-10-23)
 

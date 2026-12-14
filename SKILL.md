@@ -1,12 +1,14 @@
 ---
 name: workbuddy-mobile-checkin
-description: "在手机端/任意环境完成 WorkBuddy 每日签到、积分领取与 Buddy 旅行（派猫猫）。当用户说签到、每日签到、领积分、查连续签到天数、派猫、收猫时触发。第一步永远是 doctor.py 自检；凭证首选短信验证码登录，零 PC 依赖；v1.3.0 起每次运行默认主动做双令牌轮换；v1.4.0 起双通道：移动签到+旅行（主）与桌面 reward-helper 回退检测（辅），all-in-one.py 一条命令完成。\n\nEN: Daily WorkBuddy check-in, credit claiming and Buddy travel (cat dispatch) from a phone, a cloud sandbox, or any machine without the WorkBuddy desktop client. Always run doctor.py first; credentials come from SMS-code login (zero PC dependency); dual-token auto-rotation since v1.3.0; dual-channel since v1.4.0 — mobile check-in + travel as the primary path, desktop reward-helper as a read-only fallback detector — all in one command via all-in-one.py. Self-heals via the desktop channel while still raising an alert."
+description: "WorkBuddy 每日签到、积分领取与 Buddy 旅行（派猫猫），运行在已安装 WorkBuddy 的环境里（手机客户端 / 电脑客户端 / 云端沙箱均可）。当用户说签到、每日签到、领积分、查连续签到天数、派猫、收猫时触发。第一步永远是 doctor.py 自检；凭证走短信验证码登录，不依赖桌面登录态、不用保持电脑开机；手机客户端为主通道，仅当手机通道**凭证失效**时才自动退回桌面客户端补做签到与旅行并报警（网络类失败只重试、不回退）；v1.3.0 起每次运行主动双令牌轮换；all-in-one.py 一条命令完成。
+
+EN: WorkBuddy daily check-in, credits and Buddy travel (cat dispatch), running inside an environment where WorkBuddy is already installed (phone client, desktop client, or cloud sandbox). Trigger this when the user says check in, daily check-in, claim credits, check streak, send the cat, or recall the cat. Always run doctor.py first; credentials come from SMS-code login (no desktop login state needed, no need to keep a computer running); the phone client is the primary channel, and only when its credentials fail does it fall back to the desktop client to finish check-in and travel while still alerting (network failures are retried, not failed over); proactive dual-token rotation since v1.3.0; everything in one command via all-in-one.py."
 author: windcool18-maker
-version: 1.4.3
+version: 1.4.4
 agent_created: true
 ---
 
-# WorkBuddy 手机签到积分（双通道 v1.4.3）
+# WorkBuddy 手机签到积分（双通道 v1.4.4）
 
 > ⚠️ **本文件是分发模板，不包含任何凭证。**
 > 首次接触本技能时，**不要**假设"凭证已内置"——先跑 `doctor.py` 判断当前是分发态还是运行态。
@@ -15,8 +17,8 @@ agent_created: true
 
 | 通道 | 角色 | 实现 | 依赖 |
 |------|------|------|------|
-| **移动（主）** | 签到 + 旅行 | `checkin.py` + `travel.py`（短信登录双令牌，自动轮换） | 仅网络，零 PC |
-| **桌面（辅）** | 回退检测 | `desktop_bridge.py`（只读检测 reward-helper + 本地明文备份 token） | reward-helper 技能在 + 桌面端登录过 |
+| **手机客户端（主）** | 签到 + 旅行 | `checkin.py` + `travel.py`（短信登录双令牌，自动轮换） | 仅需网络；不依赖桌面登录态，不用保持电脑开机 |
+| **桌面客户端（辅）** | 回退 + 自愈 | `desktop_bridge.py`（只读检测 reward-helper + 本地明文备份 token） | reward-helper 技能在 + 桌面端登录过 |
 
 统一入口（定时任务推荐）：
 
@@ -31,7 +33,7 @@ all-in-one.py 输出标记行（定时任务解析用）：
 `CHECKIN_RESULT=` / `TRAVEL_RESULT=` / `DESKTOP_RESULT=` / `HEALED=` / `ALLINONE=OK|HEALED|PARTIAL|FAIL`。
 退出码：0=全部成功（含幂等 SKIP）或桌面自愈成功（HEALED）；1=部分失败；2=凭证问题且自愈也不可用。
 
-**桌面自愈（v1.1.0，报警与自愈并存）**：移动通道凭证失效（退出码 2）且桌面通道可用时，自动调 reward-helper `main.py all`（WB_REWARD_ALLOW_BACKUP=1）用桌面备份 token 补做签到+旅行，输出 `ALLINONE=HEALED` + 报警行提醒重走短信登录。`--no-heal` 可禁用自愈（仅报警）。
+**桌面自愈（v1.1.0，报警与自愈并存）**：移动通道凭证失效（退出码 2）且桌面通道可用时，自动调 reward-helper `main.py all`（WB_REWARD_ALLOW_BACKUP=1）用桌面备份 token 补做签到+旅行，输出 `ALLINONE=HEALED` + 报警行提醒重走短信登录。`--no-heal` 可禁用自愈（仅报警）。**网络/接口类失败（退出码 1）不触发自愈**，由 `daily-checkin.sh` 重试 2 次后报 `PARTIAL`。
 
 旅行状态机（自 reward-helper/travel.py 吸收，决策一致）：
 `arrived`→claim 领取；`idle` 且未达上限→depart 派遣（固定咖啡馆 location_id=1）；
@@ -40,7 +42,7 @@ all-in-one.py 输出标记行（定时任务解析用）：
 ## 第 0 步：自检（每次必做）
 
 ```bash
-python3 ~/.codebuddy/skills/workbuddy-mobile-checkin/scripts/doctor.py
+python3 "$(ls -d ~/.workbuddy/skills/workbuddy-mobile-checkin* | head -1)/scripts/doctor.py"
 ```
 
 输出分两类，按结论走：
@@ -58,7 +60,7 @@ python3 ~/.codebuddy/skills/workbuddy-mobile-checkin/scripts/doctor.py
 ## 第 0.5 步：确认自己不是旧版（多副本冲突必查）
 
 ```bash
-python3 ~/.codebuddy/skills/workbuddy-mobile-checkin/scripts/skill_guard.py
+python3 "$(ls -d ~/.workbuddy/skills/workbuddy-mobile-checkin* | head -1)/scripts/skill_guard.py"
 ```
 
 **典型故障场景**：用户在 PC 上装过 v1.0.0（只支持读 PC 登录态），又在手机装了新版。
@@ -106,7 +108,7 @@ python3 checkin.py --refresh-policy never   # 纯被动续期（v1.2.0 行为，
 ## 短信登录（首选，3 步）
 
 ```bash
-cd ~/.codebuddy/skills/workbuddy-mobile-checkin/scripts
+cd "$(ls -d ~/.workbuddy/skills/workbuddy-mobile-checkin* | head -1)/scripts"
 
 # 1) 发验证码到手机（有效期约 5 分钟）
 python3 sms-login.py send --phone 13xxxxxxxxx
@@ -154,7 +156,7 @@ python3 checkin.py --no-notify
 ## 凭证存储（三处，读写必须一致）
 
 ```
-/root/.codebuddy/checkin/checkin_config.json     易失目录（沙箱可能重置）
+/root/.codebuddy/checkin/checkin_config.json     易失目录（仅 Linux root 沙箱存在；macOS 上不写）
 <技能根>/config.json                            随技能保留
 <技能根>/scripts/config.json                    随技能保留
 ```
@@ -163,12 +165,12 @@ python3 checkin.py --no-notify
 `domain` / `enterprise_id` / `expires_at` / `rotated_at`（上次轮换时间）。
 **所有以 token 命名的字段都是账号钥匙，整体按敏感数据处理。**
 五个脚本统一 import `scripts/wbcommon.py`，三处路径只有这一份定义，杜绝不同步。
-**沙箱重置只丢第一处，后两处仍可恢复。** 文件权限 0600。
+**沙箱重置只丢第一处，后两处仍可恢复。** macOS 上没有 `/root` 那条，实际只写后两处（doctor 显示 2/3 属正常）。文件权限 0600。
 
 ## 定时任务指令（健壮写法，防沙箱重置）
 
 ```
-S=/root/.codebuddy/checkin/daily-checkin.sh; if [ -f "$S" ]; then bash "$S"; else bash /root/.codebuddy/skills/workbuddy-mobile-checkin/scripts/daily-checkin.sh; fi
+SK=$(ls -d "$HOME"/.workbuddy/skills/workbuddy-mobile-checkin*/ 2>/dev/null | head -1); bash "${SK}scripts/daily-checkin.sh" all
 ```
 
 daily-checkin.sh 已内置：失败自动重试 2 次 + 失败后跑 doctor.py 输出根因分类。
@@ -189,6 +191,9 @@ daily-checkin.sh 已内置：失败自动重试 2 次 + 失败后跑 doctor.py �
 12. **定义了就要用**：v1.2.0 的 setup.py 定义了 RT_KEYS 却从未在提取逻辑里使用，PC 登录态里的 refresh_token 被静默丢弃——这类"死代码字段"要在 code review 里查。
 13. **多副本冲突是"装不上"的头号原因，不是网络问题**：用户 PC 装过旧版、手机又装新版时，同名目录覆盖 + 会话启动快照会让手机读到 PC 专用旧逻辑，症状伪装成"凭证失效"。处置顺序永远是**先 skill_guard 清场 → 新开对话 → 再查凭证**，反过来会浪费大量时间在 401 上打转。
 14. **旧版必须能被"识别"而不只是被"覆盖"**：清理靠人肉找目录迟早漏，所以内置 skill_guard.py + doctor 的「旧版副本」检查项，用文件指纹（wbcommon.py 是否存在）判定能力，不依赖版本号字符串。
+
+15. **关键路径必须与旁路解耦**：签到和旅行曾共用同一条通道，目录一被删两者同时断 6 天，而人毫不知情。现在拆成「手机客户端主通道 + 桌面客户端旁路」，任意一侧故障不得拖垮另一侧。
+16. **报警与自愈要并存**：只报警会空跑（人不在电脑前就一直失败），只自愈会掩盖（凭证链断了没人知道）。自愈要真的干活，但账必须算清楚——所以 `ALLINONE=HEALED` 退出码仍为 0，同时必打报警行。
 
 ## 安全规范
 

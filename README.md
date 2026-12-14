@@ -11,7 +11,7 @@
 >
 > **一句话：签到和派猫这件事，从此不用记得开电脑；但运行环境要先装好 WorkBuddy（手机端 / 云端沙箱 / 电脑客户端，任选其一）。**
 
-`v1.4.3` ｜ 短信验证码授权（无需保持电脑开机）｜ 双令牌主动轮换（长期全自动）｜ 签到 + Buddy 旅行双能力 ｜ 移动主通道 / 桌面回退自愈 ｜ 纯本地、代码明文
+`v1.4.4` ｜ 短信验证码授权（不依赖桌面登录态、不用保持电脑开机）｜ 双令牌主动轮换（长期全自动）｜ 签到 + Buddy 旅行双能力 ｜ **手机客户端为主通道，凭证失效时自动退回桌面客户端补做并报警** ｜ 纯本地、代码明文
 
 ---
 
@@ -19,7 +19,7 @@
 
 | 项 | 事实 |
 |---|---|
-| 平台状态 | 本版曾上架 SkillHub，后被判定 `malicious` 并下架，原因是静态扫描命中「手机号验证码登录自动化」特征；代码未做规避，保持原样公开 |
+| 平台状态 | 曾在 SkillHub 被静态扫描判定 `malicious` 并下架（命中「手机号验证码登录自动化」特征，代码未做规避、保持原样公开）；现以 ClawHub 与 GitHub 为主要渠道，当前版本 v1.4.4 |
 | 你能得到什么 | 手机端零电脑依赖：`send` 发码 → `verify` 回码 → 拿令牌，之后双令牌自动轮换，不必每月重录；v1.4.0 起连 Buddy 旅行（派猫/收猫）也一并接管 |
 | 它的边界 | 验证码由平台发到你本人手机，必须回填才能换到令牌，脚本无法绕过，也拿不到别人账号的凭据 |
 | 已知不足 | `send --phone` 是自由入参且无本地限频，被二次分发后可能被用来给不相干号码触发登录短信（拿不到凭据，但会造成骚扰） |
@@ -90,9 +90,10 @@ python3 scripts/all-in-one.py
 
 | 场景 | 行为 |
 |---|---|
-| 移动通道健康 | 正常签到 + 派猫/收猫，不碰桌面任何东西 |
-| 移动通道凭证失效 **且** 桌面备份可用 | **自愈**：自动用桌面备份 token 补做签到+旅行，输出 `ALLINONE=HEALED` + 报警行，提醒你重走短信登录 |
-| 移动通道凭证失效 且 桌面也不可用 | 退出码 `2`，明确让你重新授权 |
+| 手机客户端通道健康 | 正常签到 + 派猫/收猫，不碰桌面任何东西 |
+| 手机通道**凭证失效** **且** 桌面备份可用 | **自愈**：自动用桌面备份 token 补做签到+旅行，输出 `ALLINONE=HEALED` + 报警行，提醒你重走短信登录 |
+| 凭证失效 且 桌面也不可用 | 退出码 `2`，明确让你重新授权 |
+| 网络/接口失败（退出码 `1`） | **不回退**：`daily-checkin.sh` 重试 2 次，仍失败则报 `PARTIAL` |
 | 桌面通道缺失 | 只提示「桌面回退不可用」，不阻断移动通道 |
 
 为什么不是「静默自动切换」？因为静默回退会把问题盖住——你永远不会发现短信令牌链断了，直到桌面 token 也过期那天一起死。**干活归干活，账要算清楚。** 想彻底关掉自愈只报警，加 `--no-heal`。
@@ -120,7 +121,7 @@ python3 scripts/all-in-one.py
 
 ```bash
 git clone https://github.com/windcool18-maker/workbuddy-mobile-checkin.git \
-  ~/.codebuddy/skills/workbuddy-mobile-checkin
+  ~/.workbuddy/skills/workbuddy-mobile-checkin
 ```
 
 **方式 C：下载 Release 包**
@@ -128,9 +129,11 @@ git clone https://github.com/windcool18-maker/workbuddy-mobile-checkin.git \
 从 [Releases](https://github.com/windcool18-maker/workbuddy-mobile-checkin/releases) 取 zip：
 
 ```bash
-unzip workbuddy-mobile-checkin-v1.4.3.zip -d ~/.codebuddy/skills/
-# 得到 ~/.codebuddy/skills/workbuddy-mobile-checkin/
+unzip workbuddy-mobile-checkin-v1.4.4.zip -d ~/.workbuddy/skills/
+# 得到 ~/.workbuddy/skills/workbuddy-mobile-checkin/
 ```
+
+路径说明：WorkBuddy 的技能目录是 `~/.workbuddy/skills/`，CodeBuddy 是 `~/.codebuddy/skills/`；经技能市场安装时目录名可能带 `__skillhub` 后缀（如 `workbuddy-mobile-checkin__skillhub`）。文中命令统一用 `ls -d ~/.workbuddy/skills/workbuddy-mobile-checkin* | head -1` 自动定位，两种情形都能跑。
 
 安装纪律：全程只用一个目录名 `workbuddy-mobile-checkin`。不要用 `-new` / `-v2` / `-bak` 之类后缀「并存」，那只会制造第二个冲突源。
 
@@ -147,7 +150,7 @@ unzip workbuddy-mobile-checkin-v1.4.3.zip -d ~/.codebuddy/skills/
 也可以自己跑：
 
 ```bash
-cd ~/.codebuddy/skills/workbuddy-mobile-checkin/scripts
+cd "$(ls -d ~/.workbuddy/skills/workbuddy-mobile-checkin* | head -1)/scripts"
 python3 sms-login.py send   --phone 13xxxxxxxxx
 python3 sms-login.py verify --phone 13xxxxxxxxx --code 123456
 python3 checkin.py --no-notify
@@ -158,12 +161,12 @@ python3 checkin.py --no-notify
 在 WorkBuddy 里建一个每天的自动化任务，指令用这一句：
 
 ```
-S=/root/.codebuddy/checkin/daily-checkin.sh; if [ -f "$S" ]; then bash "$S" all; else bash /root/.codebuddy/skills/workbuddy-mobile-checkin/scripts/daily-checkin.sh all; fi
+SK=$(ls -d "$HOME"/.workbuddy/skills/workbuddy-mobile-checkin*/ 2>/dev/null | head -1); bash "${SK}scripts/daily-checkin.sh" all
 ```
 
 `all` = 签到 + 旅行 + 桌面通道检测（v1.4.0 默认动作），也可换 `checkin`（只签到）或 `travel`（只旅行）。
 
-这一行带了回落逻辑：沙箱被重置、运行时目录里的脚本没了，就自动改用技能目录里的副本。
+这一行直接定位技能目录再调脚本：不论安装目录带不带 `__skillhub` 后缀都能命中，沙箱/运行时目录被重置也不受影响。
 
 建议挂两次：早间一次签到+派猫，午后一次收猫+补签（幂等，签过就跳过）。旅行时长由服务端在 1–4 小时之间浮动，所以「猫还在路上」是正常输出，不是失败。
 
@@ -214,7 +217,7 @@ python3 checkin.py --refresh-policy never   # 纯被动续期（v1.2.0 行为，
 |---|---|---|
 | `CHECKIN_RESULT` | `0` / `1` / `2` | 签到步骤退出码 |
 | `TRAVEL_RESULT` | `0` / `1` / `2` | 旅行步骤退出码 |
-| `TRAVEL_STATUS` | `departed` / `claimed` / `traveling` / `daily_limit_reached` / `failed` | 派猫 / 收猫状态 |
+| `TRAVEL_STATUS` | `departed` / `claimed` / `traveling` / `daily_limit_reached` / `dry_run` / `failed` | 派猫 / 收猫状态（`travel.py --dry-run` 输出 `dry_run`） |
 | `DESKTOP_RESULT` | `OK` / `NO_SKILL` / `NO_TOKEN` / `ERROR` | 桌面回退通道可用性 |
 | `HEALED` | `yes` / `no` | 本轮是否由桌面自愈补做 |
 | `ALLINONE` | `OK` / `HEALED` / `PARTIAL` / `FAIL` | 总体结论 |
@@ -256,7 +259,7 @@ workbuddy-mobile-checkin/
 
 ## 隐私与安全
 
-- **凭证只存在本机三处 `config.json`**：沙箱里一个易失目录、技能根一个、`scripts/` 目录一个。沙箱重置只丢第一处，后两处还在，不用重新授权。
+- **凭证写在配置路径表中所有可写的位置（最多三处）**：Linux root 沙箱的易失目录、技能根、`scripts/` 目录。沙箱重置只丢第一处，后两处还在，不用重新授权。**macOS 上没有 `/root` 那条，实际是两处**——doctor 显示 `2/3` 属正常，不是缺失。
 - 文件权限 `0600`，原子写入，写坏一处不影响其他两处。
 - 日志和终端输出里所有令牌都是掩码，形如 `eyJhbGci****`。
 - 手机号只用于这一次换取令牌，本地不留存；脚本不上传任何内容到第三方。
@@ -276,7 +279,7 @@ workbuddy-mobile-checkin/
 1. **清场** —— 删掉所有旧副本（删前确认目录内无 `config.json`，有的话先复制到技能根）
 2. **装一份** —— 只用一个目录名，不要带后缀
 3. **新开对话** —— 最容易漏的一步，旧对话读的是旧快照
-4. **验身份 + 签一次** —— 确认版本 1.4.3、能力齐全（含 `travel.py` / `all-in-one.py`），再执行
+4. **验身份 + 签一次** —— 确认版本 1.4.4、能力齐全（含 `travel.py` / `all-in-one.py`），再执行
 
 常见症状对照：
 
@@ -322,6 +325,29 @@ workbuddy-mobile-checkin/
 
 ## 更新日志
 
+### v1.4.4（2026-12-14）
+
+**主题：把说明改回事实。** 功能一行没动，修的是「文档说的和代码做的不一致」。
+
+- **路径口径**：全文的 `~/.codebuddy/skills/...` 改为 `~/.workbuddy/skills/...`，并用 `ls -d ...workbuddy-mobile-checkin* | head -1` 自动定位，兼容技能市场的 `__skillhub` 后缀目录；CodeBuddy 路径另行注明
+- **定时任务指令**：原命令硬编码 `/root/.codebuddy/...`（Linux root 路径，macOS 不存在），改为按技能目录定位的通用写法
+- **自愈触发条件写明**：只有手机通道**凭证失效（退出码 2）**才回退桌面；网络/接口失败（退出码 1）只重试、不回退
+- **`doctor.py` 修复**：「定时任务入口」检查原先写死 `/root` 路径，在任何非 Linux-root 环境都判红并给出不可用的修复命令；现改为跨平台候选路径 + 可选项（`warn_only`），不再影响健康判定
+- **`SKILL.md` description 修正**：原文「手机端/任意环境」「any machine without the WorkBuddy desktop client」与事实相反（本技能需要 WorkBuddy 作宿主），改为「已安装 WorkBuddy 的环境（手机客户端 / 电脑客户端 / 云端沙箱）」
+- **经验教训 14 → 16 条**：补上 README 早已引用、但 SKILL.md 中缺失的两条（关键路径与旁路解耦、报警与自愈并存）
+- **计数与取值修正**：doctor 检查项「十项」→「十三项」；`TRAVEL_STATUS` 取值表补 `dry_run`；凭证存储「三处」改为「最多三处，macOS 实际两处」
+
+### v1.4.3（2026-12-14）
+
+- **隐私清理**：移除文档与脚本中的个人称呼，`SKILL.md` 的 `author` 由个人名改为公开账号；因 ClawHub 版本号不可复用，重建发布为新版本号
+- 功能、退出码契约、自愈行为零改动
+
+### v1.4.2（2026-12-14）
+
+- **命名统一**：中文名统一为「WorkBuddy 手机签到积分」，英文标识统一为 `workbuddy-mobile-checkin`（仓库名 / ClawHub slug / 技能目录 / 文档标题四处一致）
+- ClawHub 上重复的旧条目 `wbd-checkin` 已合并，旧链接 307 跳转
+- 仅文档与元数据，脚本零改动
+
 ### v1.4.1（2026-12-14）
 
 - **说明中英双语**：`SKILL.md` 的 `description` 追加 English summary，ClawHub / 技能市场的列表摘要可中英对照；README 双语（`README.md` / `README.en.md`，顶部徽章切换）此前已就位。
@@ -343,7 +369,7 @@ workbuddy-mobile-checkin/
 
 **设计取舍**：桌面通道做成「检测 + 报警 + 按需自愈」，而不是静默自动切换。静默切换会把凭证链断裂掩盖到下一次双重失效，等于把 24 小时暴露变成无限期潜伏。
 
-**自验记录**：正常路径 `ALLINONE=OK`（签到 SKIP + 旅行 traveling + 桌面 OK）；模拟凭证失效触发自愈 `ALLINONE=HEALED` 并打印报警行；`--no-heal` 只报警不干活；`doctor.py` 十项检查全绿。
+**自验记录**：正常路径 `ALLINONE=OK`（签到 SKIP + 旅行 traveling + 桌面 OK）；模拟凭证失效触发自愈 `ALLINONE=HEALED` 并打印报警行；`--no-heal` 只报警不干活；`doctor.py` 十三项检查全部通过（其中「定时任务入口」为可选项，显示 ⚠️ 不影响健康判定）。
 
 ### v1.3.0（2026-10-23）
 

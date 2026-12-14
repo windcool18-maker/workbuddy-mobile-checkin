@@ -1,6 +1,6 @@
 # WorkBuddy 手机签到积分 · 用户使用说明
 
-> 适用版本：v1.3.0 及以上 ｜ 适用平台：安卓 / iOS 手机端、PC 端、云端沙箱
+> 适用版本：v1.4.4（功能自 v1.3.0 起一致）｜ 适用平台：**已安装 WorkBuddy 的环境**——手机客户端、电脑客户端、云端沙箱
 
 ---
 
@@ -36,12 +36,13 @@
 AI 会跑 `skill_guard.py`，输出类似：
 
 ```
+（以下为 Linux 沙箱示例输出；macOS 上路径形如 ~/.workbuddy/skills/workbuddy-mobile-checkin__skillhub）
 当前技能目录: /root/.codebuddy/skills/workbuddy-mobile-checkin
 当前版本:     1.3.0（要求 ≥ 1.3.0）
 当前能力:     sms_login, refresh_rotate, doctor
 
 关键能力自检:
-  ✅ 短信登录（手机端零 PC 依赖）
+  ✅ 短信登录（不依赖桌面登录态，不用保持电脑开机）
   ✅ 双令牌主动轮换（长期不断签）
   ✅ 版本号 ≥ 1.3.0
 
@@ -76,10 +77,10 @@ AI 会跑 `skill_guard.py`，输出类似：
 
 ```bash
 # 手机 Termux / 沙箱环境
-rm -rf ~/.codebuddy/skills/workbuddy-mobile-checkin      # 旧版目录
+rm -rf ~/.workbuddy/skills/workbuddy-mobile-checkin      # 旧版目录
 
 # 如果旧版是带后缀的（例如 -old / _v1.0）
-ls ~/.codebuddy/skills/ | grep -i checkin                # 先看有哪些
+ls ~/.workbuddy/skills/ | grep -i checkin                # 先看有哪些
 ```
 
 > ⚠️ **删前必看**：确认路径里没有你的 `config.json`（凭证）。如果即将删掉的目录里有凭证，
@@ -88,8 +89,8 @@ ls ~/.codebuddy/skills/ | grep -i checkin                # 先看有哪些
 ### 第 2 步：装新版——只装一份
 
 ```bash
-unzip workbuddy-mobile-checkin-v1.3.0.zip -d ~/.codebuddy/skills/
-# 得到 ~/.codebuddy/skills/workbuddy-mobile-checkin/
+unzip workbuddy-mobile-checkin-v1.3.0.zip -d ~/.workbuddy/skills/
+# 得到 ~/.workbuddy/skills/workbuddy-mobile-checkin/
 ```
 
 **安装纪律（很重要）：**
@@ -141,7 +142,7 @@ AI 执行 `verify`，令牌自动写入三处配置，随后自动签到。
 ### 方式 B：自己跑命令
 
 ```bash
-cd ~/.codebuddy/skills/workbuddy-mobile-checkin/scripts
+cd "$(ls -d ~/.workbuddy/skills/workbuddy-mobile-checkin* | head -1)/scripts"
 python3 sms-login.py send --phone 138xxxxxxxx
 python3 sms-login.py verify --phone 138xxxxxxxx --code 123456
 python3 checkin.py --no-notify
@@ -163,12 +164,12 @@ refresh_token ──换──► 新 access + 新 refresh ──► 回写配置
 
 ```bash
 pkg install python cronie termux-services
-mkdir -p ~/.codebuddy/checkin
-cp ~/.codebuddy/skills/workbuddy-mobile-checkin/scripts/daily-checkin.sh ~/.codebuddy/checkin/
+mkdir -p ~/.workbuddy/checkin
+cp ~/.workbuddy/skills/workbuddy-mobile-checkin/scripts/daily-checkin.sh ~/.workbuddy/checkin/
 sv-enable crond
 crontab -e
 # 加一行：每天 08:00
-0 8 * * * bash ~/.codebuddy/checkin/daily-checkin.sh >> ~/.codebuddy/checkin/cron.log 2>&1
+0 8 * * * bash ~/.workbuddy/checkin/daily-checkin.sh >> ~/.workbuddy/checkin/cron.log 2>&1
 ```
 
 **保活**：设置 → 应用 → Termux → 电池 → 无限制（否则系统杀后台，会漏签）。
@@ -178,7 +179,7 @@ crontab -e
 用技能里给出的健壮指令（自动回落，防目录重置）：
 
 ```
-S=/root/.codebuddy/checkin/daily-checkin.sh; if [ -f "$S" ]; then bash "$S" all; else bash /root/.codebuddy/skills/workbuddy-mobile-checkin/scripts/daily-checkin.sh all; fi
+SK=$(ls -d "$HOME"/.workbuddy/skills/workbuddy-mobile-checkin*/ 2>/dev/null | head -1); bash "${SK}scripts/daily-checkin.sh" all
 ```
 
 `all` = 签到 + 旅行 + 桌面检测（v1.4.0 默认），也可换 `checkin`（只签到）/ `travel`（只旅行）。
@@ -244,7 +245,7 @@ S=/root/.codebuddy/checkin/daily-checkin.sh; if [ -f "$S" ]; then bash "$S" all;
 ### 一条命令做完两件事
 
 ```bash
-cd ~/.codebuddy/skills/workbuddy-mobile-checkin/scripts
+cd "$(ls -d ~/.workbuddy/skills/workbuddy-mobile-checkin* | head -1)/scripts"
 python3 all-in-one.py        # 签到 + 派猫/收猫 + 桌面检测
 ```
 
@@ -286,7 +287,7 @@ ALLINONE=OK
 - **但你必须做一件事**：重走一次短信登录，把移动主通道救回来
 
 ```bash
-cd ~/.codebuddy/skills/workbuddy-mobile-checkin/scripts
+cd "$(ls -d ~/.workbuddy/skills/workbuddy-mobile-checkin* | head -1)/scripts"
 python3 sms-login.py send   --phone 13xxxxxxxxx
 python3 sms-login.py verify --phone 13xxxxxxxxx --code 123456
 ```

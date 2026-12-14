@@ -149,12 +149,20 @@ def main():
         net_ok, net_detail = False, "不可达: %s" % e
     check("网络/接口", net_ok, net_detail, "" if net_ok else "检查网络或稍后重试")
 
-    # 6. 定时任务入口
-    entry = Path("/root/.codebuddy/checkin/daily-checkin.sh")
-    check("定时任务入口", entry.exists(),
-          str(entry) if entry.exists() else "不存在（会自动回落技能目录副本）",
-          "" if entry.exists()
-          else "cp scripts/daily-checkin.sh /root/.codebuddy/checkin/ 2>/dev/null || true")
+    # 6. 定时任务入口（跨平台候选：Linux 沙箱 root 目录 / macOS 用户目录 / CodeBuddy 旧路径）
+    # 这一项只是"可选的独立入口"，用 WorkBuddy 自动化直接调技能目录脚本时本就不需要，
+    # 因此固定为 warn_only，不参与健康判定，也不该因为平台差异判红。
+    entry_candidates = [
+        Path("/root/.codebuddy/checkin/daily-checkin.sh"),
+        Path.home() / ".workbuddy/checkin/daily-checkin.sh",
+        Path.home() / ".codebuddy/checkin/daily-checkin.sh",
+    ]
+    entry = next((p for p in entry_candidates if p.exists()), None)
+    check("定时任务入口", entry is not None,
+          str(entry) if entry else "无独立入口（用自动化直接调技能目录脚本即可，非必需）",
+          "" if entry else "可选：cp scripts/daily-checkin.sh %s/"
+          % (Path.home() / ".workbuddy/checkin"),
+          warn_only=True)
 
     # 7. 旧版副本（v1.3.0 新增）：同名旧技能会让会话读到 PC 专用旧逻辑
     others, old = scan_other_copies()
