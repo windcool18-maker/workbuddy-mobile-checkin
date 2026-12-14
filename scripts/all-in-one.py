@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""WorkBuddy 签到+旅行统一入口 v1.1.0（2026-12-14 报警+自愈）
+"""WorkBuddy 签到+旅行统一入口 v1.1.0（报警 + 自愈并存）
 
 双通道设计：
   主通道 = 移动（短信登录双令牌，零 PC 依赖）：checkin.py + travel.py

@@ -11,7 +11,7 @@ agent_created: true
 > ⚠️ **本文件是分发模板，不包含任何凭证。**
 > 首次接触本技能时，**不要**假设"凭证已内置"——先跑 `doctor.py` 判断当前是分发态还是运行态。
 
-## v1.4.0 双通道架构（2026-12-14 ）
+## 双通道架构（v1.4.0 起）
 
 | 通道 | 角色 | 实现 | 依赖 |
 |------|------|------|------|
@@ -31,7 +31,7 @@ all-in-one.py 输出标记行（定时任务解析用）：
 `CHECKIN_RESULT=` / `TRAVEL_RESULT=` / `DESKTOP_RESULT=` / `HEALED=` / `ALLINONE=OK|HEALED|PARTIAL|FAIL`。
 退出码：0=全部成功（含幂等 SKIP）或桌面自愈成功（HEALED）；1=部分失败；2=凭证问题且自愈也不可用。
 
-**桌面自愈（v1.1.0，2026-12-14 「报警与自愈并存」）**：移动通道凭证失效（退出码 2）且桌面通道可用时，自动调 reward-helper `main.py all`（WB_REWARD_ALLOW_BACKUP=1）用桌面备份 token 补做签到+旅行，输出 `ALLINONE=HEALED` + 报警行提醒重走短信登录。`--no-heal` 可禁用自愈（仅报警）。
+**桌面自愈（v1.1.0，报警与自愈并存）**：移动通道凭证失效（退出码 2）且桌面通道可用时，自动调 reward-helper `main.py all`（WB_REWARD_ALLOW_BACKUP=1）用桌面备份 token 补做签到+旅行，输出 `ALLINONE=HEALED` + 报警行提醒重走短信登录。`--no-heal` 可禁用自愈（仅报警）。
 
 旅行状态机（自 reward-helper/travel.py 吸收，决策一致）：
 `arrived`→claim 领取；`idle` 且未达上限→depart 派遣（固定咖啡馆 location_id=1）；
